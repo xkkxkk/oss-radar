@@ -36,8 +36,8 @@
 
 到 [Releases](https://github.com/xkkxkk/oss-radar/releases) 下载：
 
-- **`开源项目雷达-x.y.z-安装包.exe`**：QQ 风格安装向导，可选安装目录、创建桌面快捷方式、开始菜单 entry，带卸载程序
-- **`开源项目雷达-x.y.z-绿色版.zip`**：解压即用，令牌存在解压目录下的 `data/`，不写注册表
+- **`setup-x.y.z.exe`**（安装包）：QQ 风格安装向导，可选安装目录、创建桌面快捷方式、开始菜单 entry，带卸载程序
+- **`portable-x.y.z.zip`**（绿色版）：解压即用，令牌存在解压目录下的 `data/`，不写注册表
 
 > Windows 10 / 11，无需安装运行时。
 
