@@ -1,0 +1,24 @@
+[package]
+name = "oss-radar"
+version = "1.0.0"
+edition = "2021"
+description = "开源项目雷达 - GitHub / Gitee 聚合搜索客户端"
+
+[dependencies]
+eframe = { version = "0.38", default-features = false, features = ["glow", "default_fonts"] }
+ureq = { version = "2", features = ["tls", "gzip"] }
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"
+aes-gcm = "0.10"
+sha2 = "0.10"
+rand = "0.8"
+base64 = "0.22"
+
+[profile.release]
+opt-level = "z"
+lto = true
+codegen-units = 1
+panic = "abort"
+strip = true
+[build-dependencies]
+winres = "0.1"

@@ -1,0 +1,8 @@
+@echo off
+chcp 936 >nul 2>&1
+taskkill /f /im "开源项目雷达.exe" >nul 2>&1
+del "%USERPROFILE%\Desktop\开源项目雷达.lnk" >nul 2>&1
+del "%APPDATA%\Microsoft\Windows\Start Menu\Programs\开源项目雷达.lnk" >nul 2>&1
+reg delete "HKCU\Software\Microsoft\Windows\CurrentVersion\Uninstall\OssRadar" /f >nul 2>&1
+timeout /t 1 >nul 2>&1
+rmdir /s /q "%LOCALAPPDATA%\Programs\OssRadar"

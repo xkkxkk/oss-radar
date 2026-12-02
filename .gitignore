@@ -1,0 +1,19 @@
+# 构建产物
+target/
+dist/
+*.exe
+*.zip
+
+# 日志与临时文件
+*.log
+mdtest.txt
+md_sample.md
+
+# IDE
+.vscode/
+.idea/
+*.swp
+
+# 本地令牌（绝不提交）
+data/
+*.token
