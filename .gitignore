@@ -7,7 +7,6 @@ dist/
 # 日志与临时文件
 *.log
 mdtest.txt
-md_sample.md
 
 # IDE
 .vscode/

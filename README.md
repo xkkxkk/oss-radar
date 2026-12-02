@@ -59,28 +59,39 @@
 
 - Rust 工具链（1.80+，项目在 1.100 上验证）
 - Windows：Visual Studio Build Tools（含 MSVC 与 Windows SDK），用于编译 `winres` 嵌入图标
+- 国内网络建议配置镜像，`tools/` 下的脚本已默认走清华源
 
-### 构建客户端
+### 一键脚本（推荐）
+
+仓库自带 `tools/` 打包环境脚本，自动探测 MSVC / Rust 并设置镜像：
 
 ```powershell
-cd client
-cargo build --release
+# 新机器第一次：安装 Rust + 写镜像配置（VS Build Tools 需自行安装，脚本会检测）
+powershell -ExecutionPolicy Bypass -File tools\setup.ps1
+
+# 编译 client → installer，顺手跑 --mdtest
+powershell -ExecutionPolicy Bypass -File tools\build.ps1
+
+# 打包绿色版 zip + 复制安装包到 dist/
+powershell -ExecutionPolicy Bypass -File tools\dist.ps1
+```
+
+详见 [tools/README.md](tools/README.md)。
+
+### 手动构建
+
+```powershell
+# 加载环境（MSVC + Rust + 镜像），注意开头的点
+. .\tools\env.ps1
+
+# 客户端
+cargo build --release --manifest-path client\Cargo.toml
 # 产物：client/target/release/oss-radar.exe
+
+# 安装包（通过 include_bytes! 内嵌客户端 exe，必须先编客户端）
+cargo build --release --manifest-path installer\Cargo.toml
+# 产物：installer/target/release/oss-radar-setup.exe
 ```
-
-### 构建安装包
-
-安装器通过 `include_bytes!` 把客户端 exe 打进自己的二进制里，所以**必须先构建客户端**：
-
-```powershell
-cd installer
-cargo build --release
-# 产物：installer/target/release/oss-radar-setup.exe（即安装包，可直接分发）
-```
-
-### 打包绿色版
-
-把 `client/target/release/oss-radar.exe` 和一份 `使用说明.txt` 放进同一个目录，加一个空的 `data/`，压缩成 zip 即可。
 
 ### 网页版
 
@@ -96,12 +107,14 @@ oss-radar/
 │   │   ├── net.rs       GitHub / Gitee API、搜索、详情、README 拉取
 │   │   └── store.rs     令牌 AES-256-GCM 加密存取
 │   ├── assets/          图标（编译期嵌入 exe）
+│   ├── md_sample.md     --mdtest 自检样例
 │   └── build.rs         winres 嵌入图标与版本信息
 ├── installer/           安装向导（Rust + eframe/egui）
 │   ├── src/main.rs      安装 / 卸载 / 快捷方式 / 注册表
 │   └── assets/          快捷方式文件名（GBK 字节）、卸载脚本模板
 ├── web/
 │   └── index.html       单文件网页版
+├── tools/               打包环境脚本（setup / env / build / dist）
 ├── docs/
 │   ├── ARCHITECTURE.md  架构、数据流、主题机制、自检参数
 │   └── CONTRIBUTING.md  贡献指南（含 AI 协作约定）

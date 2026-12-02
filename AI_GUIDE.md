@@ -26,15 +26,26 @@ GitHub + Gitee 聚合搜索工具。一套界面，三个子项目：
 
 ## 编译
 
-Windows，需要 MSVC 工具链。每次编译前要先加载 vcvars：
+Windows，需要 MSVC 工具链 + Rust。**不要手敲 vcvars 路径**，用仓库自带的 `tools/` 脚本：
 
 ```powershell
-$vc="C:\Program Files (x86)\Microsoft Visual Studio\2022\BuildTools\VC\Auxiliary\Build\vcvars64.bat"
-$cmd='call "'+$vc+'" >nul && cd /d C:\path\to\client && cargo build --release'
-cmd /c $cmd
+# 一键编译 client → installer，并跑 --mdtest
+powershell -ExecutionPolicy Bypass -File tools\build.ps1
+
+# 只编 client
+powershell -ExecutionPolicy Bypass -File tools\build.ps1 -SkipInstaller
 ```
 
-安装器依赖客户端产物，先编 client 再编 installer。
+需要在当前会话手动跑 cargo 时，先加载环境（自动探测 VS 2022/2026、Rust，并设置清华镜像）：
+
+```powershell
+. .\tools\env.ps1
+cargo build --release --manifest-path client\Cargo.toml
+```
+
+安装器依赖客户端产物，先编 client 再编 installer（`build.ps1` 已处理顺序）。
+
+新机器缺 Rust 时先跑 `tools\setup.ps1`。详见 [tools/README.md](tools/README.md)。
 
 ## 改完必跑的自检
 
