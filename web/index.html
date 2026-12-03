@@ -291,7 +291,7 @@ body.drawer-resizing iframe{pointer-events:none}
 .drawer-head{padding:16px 20px;border-bottom:1px solid var(--line-soft);display:flex;gap:12px;align-items:flex-start;flex-shrink:0;background:rgba(17,23,37,.96)}
 .drawer-head .dh-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .drawer-head .dh-name{font-family:var(--mono);font-size:15px;font-weight:600;word-break:break-all;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
-.drawer-head .dh-desc{font-size:12.5px;color:#a9b8ce;line-height:1.5}
+.drawer-head .dh-desc{font-size:12.5px;color:#a9b8ce;line-height:1.5;display:-webkit-box;-webkit-box-orient:vertical;-webkit-line-clamp:2;line-clamp:2;overflow:hidden;max-height:3em;overflow-wrap:anywhere}
 .icon-btn{
   width:30px;height:30px;border-radius:8px;border:1px solid var(--line);background:var(--panel-2);
   cursor:pointer;display:flex;align-items:center;justify-content:center;flex-shrink:0;color:var(--muted);transition:.16s;
