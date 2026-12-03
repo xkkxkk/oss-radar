@@ -229,8 +229,18 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 .badge.gvp{color:#ffb4b4;border-color:rgba(199,29,35,.5);background:rgba(199,29,35,.16)}
 .topics{display:flex;gap:6px;flex-wrap:wrap;margin-top:8px}
 .topic{font-size:11px;color:#8fa8d6;background:rgba(99,146,255,.1);border-radius:999px;padding:1.5px 9px;border:1px solid rgba(99,146,255,.16)}
-.card-hint{position:absolute;right:14px;bottom:11px;font-size:11.5px;color:var(--dim);opacity:0;transition:.16s;pointer-events:none}
-.card:hover .card-hint{opacity:1;color:var(--accent)}
+.card-hint{position:absolute;right:14px;bottom:11px;display:inline-flex;align-items:center;gap:7px;font-size:11.5px;color:var(--accent);opacity:0;pointer-events:none;transition:opacity 160ms ease}
+.card-hint-arrow{display:inline-block;transition:transform 160ms cubic-bezier(.23,1,.32,1)}
+.card-hint::after{content:"";position:absolute;left:0;right:0;bottom:-3px;height:1px;background:currentColor;opacity:0;transform:scaleX(.35);transform-origin:left;transition:transform 160ms cubic-bezier(.23,1,.32,1),opacity 160ms ease}
+.card:focus-within .card-hint{opacity:1}
+@media (pointer: fine) and (hover: hover){
+ .card:hover .card-hint{opacity:1}
+ .card:hover .card-hint-arrow{transform:translateX(4px)}
+ .card:hover .card-hint::after{opacity:.55;transform:scaleX(1)}
+ .card:active .card-hint-arrow{transform:translateX(2px)}
+}
+@media(hover:none){.card-hint{opacity:1}}
+@media(prefers-reduced-motion:reduce){.card .card-hint-arrow,.card:hover .card-hint-arrow,.card:active .card-hint-arrow{transform:none;transition:none}.card .card-hint::after{transform:none;transition:opacity 160ms ease}}
 
 .copy-btn{
   position:absolute;top:11px;right:12px;width:28px;height:28px;border-radius:7px;
@@ -501,7 +511,7 @@ body>main{position:relative;z-index:1}
 .toolbar-icon{width:44px;height:44px;flex:0 0 44px;display:inline-grid;place-items:center;position:relative;padding:0}.toolbar-icon svg{width:18px;height:18px;stroke-width:1.8}.toolbar-icon:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.toolbar-icon .tooltip{position:absolute;top:calc(100% + 8px);opacity:0;pointer-events:none;white-space:nowrap;background:#1b2434;border:1px solid var(--line);border-radius:7px;padding:5px 9px;color:var(--muted);font-size:11px;z-index:100}.toolbar-icon:hover .tooltip,.toolbar-icon:focus-visible .tooltip{opacity:1}
 #notificationPreview{position:fixed;right:20px;top:76px;width:min(390px,calc(100vw - 32px));max-height:min(520px,calc(100vh - 96px));overflow:auto;z-index:110;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 22px 60px #000a}#notificationPreview[hidden]{display:none}.preview-head{display:flex;align-items:center;justify-content:space-between;padding:8px}.preview-message{display:block;width:100%;border:0;border-top:1px solid var(--line-soft);background:transparent;color:var(--text);text-align:left;padding:12px;border-radius:8px;cursor:pointer}.preview-message:hover,.preview-message:focus-visible{background:rgba(99,146,255,.1)}
 .message-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.message-toolbar select{min-height:40px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px}.message-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px 10px;border-bottom:1px solid var(--line-soft)}.message-row strong,.message-row small{display:block;overflow-wrap:anywhere}.message-row small{color:var(--muted);margin-top:5px}.messages-scroll{overflow:auto;min-height:0}.messages-live{color:var(--muted);font-size:12px}
-.settings-dialog{width:min(940px,94vw);height:min(680px,90vh);max-height:90vh;display:none;grid-template-rows:auto minmax(0,1fr);padding:0;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--text)}.settings-dialog[open]{display:grid}.settings-layout{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:0}.settings-tabs{padding:20px 14px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px}.settings-tabs button{text-align:left;min-height:44px;border:0;border-radius:9px;padding:10px 14px;background:transparent;color:var(--muted);font:inherit;cursor:pointer}.settings-tabs button[aria-selected="true"]{background:rgba(99,146,255,.14);color:var(--accent)}.settings-content{padding:26px;overflow:auto;min-height:0}.settings-panel[hidden]{display:none!important}.setting-row{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:18px 0;border-bottom:1px solid var(--line-soft)}.setting-row p{margin:5px 0 0;color:var(--muted);font-size:12px}.setting-row select{min-height:40px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.settings-dialog{position:fixed;inset:0 auto 0 0;margin:0;width:min(760px,100vw);max-width:100vw;height:100dvh;max-height:100dvh;box-sizing:border-box;display:none;grid-template-rows:auto minmax(0,1fr);padding:0;border:0;border-right:1px solid var(--line);border-radius:0 18px 18px 0;background:var(--panel);color:var(--text);box-shadow:24px 0 64px rgba(0,0,0,.45)}.settings-dialog[open]{display:grid}.settings-layout{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:0}.settings-tabs{padding:20px 14px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px}.settings-tabs button{text-align:left;min-height:44px;border:0;border-radius:9px;padding:10px 14px;background:transparent;color:var(--muted);font:inherit;cursor:pointer}.settings-tabs button[aria-selected="true"]{background:rgba(99,146,255,.14);color:var(--accent)}.settings-content{padding:26px;overflow:auto;min-height:0}.settings-panel[hidden]{display:none!important}.setting-row{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:18px 0;border-bottom:1px solid var(--line-soft)}.setting-row p{margin:5px 0 0;color:var(--muted);font-size:12px}.setting-row select{min-height:40px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
 .download-preview{margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.download-preview[hidden]{display:none}.download-item{padding:12px 0;border-bottom:1px solid var(--line-soft)}.download-item:last-child{border:0}.download-meta{display:block;color:var(--muted);font-size:12px;margin:5px 0}.download-progress{height:6px;background:#20283a;border-radius:6px;overflow:hidden;margin-top:8px}.download-progress>span{display:block;height:100%;background:var(--accent);width:0}
 .candidate-picker{grid-column:2;display:grid;grid-template-columns:minmax(180px,.8fr) minmax(0,1.2fr);gap:12px}.candidate-list{display:flex;flex-direction:column;gap:6px}.candidate-list button{text-align:left;min-height:44px;padding:10px;border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}.candidate-list button[aria-selected="true"]{border-color:var(--accent);color:var(--text);background:rgba(99,146,255,.1)}.candidate-detail{border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}.candidate-detail strong,.candidate-detail small{display:block;overflow-wrap:anywhere}.candidate-detail small{color:var(--muted);margin-top:8px;line-height:1.6}
 .favorites-dialog{display:none;flex-direction:column}.favorites-dialog[open]{display:flex}.favorites-head{flex-shrink:0}.favorites-list,.updates-content,.settings-content,.messages-scroll{scrollbar-width:thin;scrollbar-color:#2a3549 transparent;color-scheme:dark}.favorites-list::-webkit-scrollbar,.updates-content::-webkit-scrollbar,.settings-content::-webkit-scrollbar,.messages-scroll::-webkit-scrollbar{width:9px}.favorites-list::-webkit-scrollbar-thumb,.updates-content::-webkit-scrollbar-thumb,.settings-content::-webkit-scrollbar-thumb,.messages-scroll::-webkit-scrollbar-thumb{background:#2a3549;border-radius:9px}.favorites-list::-webkit-scrollbar-track,.updates-content::-webkit-scrollbar-track,.settings-content::-webkit-scrollbar-track,.messages-scroll::-webkit-scrollbar-track{background:transparent}
@@ -517,6 +527,15 @@ body>main{position:relative;z-index:1}
 #updatesDesktop>.workspace-nav{grid-column:1;grid-row:1}#updatesDesktop>.workspace-main{grid-column:2;grid-row:1}
 @media(max-width:760px){#updatesDesktop>.workspace-main{grid-column:1;grid-row:2}}
 dialog:not([open]){display:none!important}
+
+.settings-dialog[open]{animation:settings-enter 240ms cubic-bezier(.2,.8,.2,1)}
+.settings-dialog::backdrop{background:rgba(4,6,10,.6);backdrop-filter:blur(3px)}
+.settings-dialog .favorites-head{padding:24px;gap:16px}
+.settings-dialog .settings-layout{grid-template-columns:160px minmax(0,1fr)}
+.settings-dialog .settings-content{overscroll-behavior:contain}
+@keyframes settings-enter{from{transform:translateX(-100%)}to{transform:translateX(0)}}
+@media(max-width:600px){.settings-dialog{border-radius:0}.settings-dialog .settings-layout{grid-template-columns:1fr;grid-template-rows:auto minmax(0,1fr)}.settings-dialog .settings-content{padding:20px}.settings-tabs button{white-space:nowrap}}
+@media(prefers-reduced-motion:reduce){.settings-dialog[open]{animation:none}}
 </style>
 </head>
 <body>
@@ -1114,17 +1133,23 @@ function normGitHub(r){
   };
 }
 function normGitee(r){
+  const owner = typeof r.owner === 'string' ? r.owner :
+    (r.owner ? r.owner.login : (r.namespace ? r.namespace.path : ''));
+  const full = r.full_name || r.title || (owner && r.path ? owner + '/' + r.path : '');
+  const languages = Array.isArray(r.languages) ? r.languages : [];
   return {
-    platform:'gitee', full:r.full_name, name:r.name || r.path || '',
-    owner:r.owner ? r.owner.login : (r.namespace ? r.namespace.path : ''),
+    platform:'gitee', full:full, name:r.name || r.path || '',
+    owner:owner,
     desc:r.description || '',
-    stars:r.stargazers_count || 0, forks:r.forks_count || 0,
+    stars:r.stargazers_count != null ? r.stargazers_count : (r.stars || 0),
+    forks:r.forks_count != null ? r.forks_count : (r.forks || 0),
     issues:r.open_issues_count || 0, watchers:r.watchers_count || 0,
-    lang:r.language || '', pushedAt:r.pushed_at || r.updated_at, createdAt:r.created_at,
-    url:r.html_url, avatar:r.owner ? r.owner.avatar_url : '',
+    lang:r.language || languages[0] || '', languages:languages,
+    pushedAt:r.pushed_at || r.last_push_at || r.updated_at, createdAt:r.created_at,
+    url:r.html_url || r.url || (full ? 'https://gitee.com/' + full : ''), avatar:r.owner && typeof r.owner === 'object' ? r.owner.avatar_url : '',
     topics:[], archived:!!r.outsourced, fork:!!r.fork,
     homepage:r.homepage || '',
-    license:r.license ? (r.license.name || '') : '',
+    license:typeof r.license === 'string' ? r.license : (r.license ? (r.license.name || '') : ''),
     branch:r.default_branch || 'master', gvp:!!r.gvp
   };
 }
@@ -1152,6 +1177,17 @@ function buildGiteeQuery(){
     .filter(function(w){ return w && w.indexOf(':') === -1; })
     .join(' ');
   return cleaned || state.language.trim();
+}
+function buildGiteeSearchPath(){
+  const q = buildGiteeQuery();
+  if(!q) return null;
+  const size = 100;
+  const from = Math.max(0, state.pages.gitee - 1) * size;
+  let sortPart = '';
+  if(state.sort === 'stars') sortPart = '&sort_by_f=' + encodeURIComponent('count.star:desc');
+  else if(state.sort === 'forks') sortPart = '&sort_by_f=' + encodeURIComponent('count.fork:desc');
+  else if(state.sort === 'updated') sortPart = '&sort_by_f=' + encodeURIComponent('last_push_at:desc');
+  return '/search/repos?q=' + encodeURIComponent(q) + '&from=' + from + '&size=' + size + sortPart;
 }
 
 /* ================= 搜索 ================= */
@@ -1338,23 +1374,21 @@ async function searchGitHub(){
 
 async function searchGitee(){
   try{
-    const q = buildGiteeQuery();
-    if(!q){
-      state.status.gitee = 'empty';
-      return;
+    const path = buildGiteeSearchPath();
+    if(!path){
+      const e = new Error('Gitee 搜索接口要求关键词；无筛选时无法查询项目列表');
+      e.queryRequired = true;
+      throw e;
     }
     const perPage = 100;
-    let sortPart = '';
-    if(state.sort === 'stars') sortPart = '&sort=stars_count&order=desc';
-    else if(state.sort === 'forks') sortPart = '&sort=forks_count&order=desc';
-
-    const res = await giteeFetch('/search/repositories?q=' + encodeURIComponent(q) +
-      sortPart + '&page=' + state.pages.gitee + '&per_page=' + perPage, true);
+    const res = await giteeFetch(path, true);
     const data = await res.json();
-    const raw = Array.isArray(data) ? data : (data.items || []);
+    if(!data || !Array.isArray(data.data)) throw new Error('Gitee 搜索响应格式异常');
+    const raw = data.data;
     state.giteeScanned = raw.length;
 
     if(!raw.length){
+      state.totals.gitee = Number(data.total_count) || 0;
       state.status.gitee = 'empty';
       state.hasMore.gitee = false;
       return;
@@ -1362,7 +1396,8 @@ async function searchGitee(){
 
     const lang = state.language.trim().toLowerCase();
     const arr = raw.map(normGitee).filter(function(r){
-      if(lang && String(r.lang).toLowerCase() !== lang) return false;
+      if(!r.full) return false;
+      if(lang && ![r.lang].concat(r.languages || []).some(function(v){ return String(v).toLowerCase() === lang; })) return false;
       if(!matchStars(r.stars, state.stars)) return false;
       if(!withinDays(r.pushedAt, state.pushed)) return false;
       if(state.noArch && r.archived) return false;
@@ -1371,8 +1406,8 @@ async function searchGitee(){
     });
 
     addItems(arr);
-    state.totals.gitee += raw.length;
-    state.hasMore.gitee = raw.length >= perPage;
+    state.totals.gitee = Number(data.total_count) || raw.length;
+    state.hasMore.gitee = state.pages.gitee * perPage < state.totals.gitee;
     state.status.gitee = arr.length ? 'ok' : 'filtered';
   }catch(e){
     state.status.gitee = e.needToken ? 'notoken' : 'error';
@@ -1494,8 +1529,12 @@ function statusRow(name, st, err, count){
   else if(st === 'empty'){ txt = '没有匹配结果'; cls = 'dimc'; }
   else if(st === 'filtered'){ txt = '返回了 ' + state.giteeScanned + ' 条，但都被筛选条件排除了'; cls = 'warnc'; }
   else if(st === 'error'){
-    const code = err && err.status ? 'HTTP ' + err.status : '请求异常';
-    txt = code + (err && (err.status === 403 || err.status === 429) ? '（限流）' : '');
+    if(err && err.queryRequired) txt = err.message;
+    else {
+      const code = err && err.status ? 'HTTP ' + err.status : '请求异常';
+      txt = code + (err && (err.status === 403 || err.status === 429) ? '（限流）' : '') +
+        (err && !err.status && err.message ? '：' + err.message : '');
+    }
     cls = 'warnc';
   } else { txt = '未查询'; }
   const dotColor = name === 'Gitee' ? '#e05a5f' : '#6392ff';
@@ -1546,7 +1585,7 @@ function buildCard(r){
         (topics ? '<div class="topics">' + topics + '</div>' : '') +
       '</div>' +
     '</div>' +
-    '<div class="card-hint">点击预览 README →</div>';
+    '<div class="card-hint">点击预览 README <span class="card-hint-arrow" aria-hidden="true">→</span></div>';
 
   const img = card.querySelector('img.card-avatar');
   if(img){

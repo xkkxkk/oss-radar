@@ -44,7 +44,8 @@ pub fn api_url(p: Platform, path: &str) -> Result<Url,String> {
     let seg: Vec<_> = route.split('/').collect();
     let name = |s: &str| !s.is_empty() && s!="." && s!=".." && s.bytes().all(|b| b.is_ascii_alphanumeric() || b"._-".contains(&b));
     let repo = (seg.len()==4 || (seg.len()==5 && matches!(seg[4],"readme"|"releases"))) && seg[0].is_empty() && seg[1]=="repos" && name(seg[2]) && name(seg[3]);
-    if route!="/search/repositories" && !repo { return Err("API 路径不在允许列表".into()); }
+    let search = matches!((p,route),(Platform::Github,"/search/repositories")|(Platform::Gitee,"/search/repos"));
+    if !search && !repo { return Err("API 路径不在允许列表".into()); }
     let base = match p { Platform::Github=>"https://api.github.com", Platform::Gitee=>"https://gitee.com/api/v5" };
     let u = Url::parse(&format!("{base}{path}")).map_err(|_| "无效 API 路径".to_string())?;
     let releases = repo && seg.len()==5 && seg[4]=="releases";
@@ -60,6 +61,7 @@ pub fn api_url(p: Platform, path: &str) -> Result<Url,String> {
             }
         } else if readme { k=="ref" }
         else if repo { false }
+        else if matches!(p,Platform::Gitee) { matches!(k.as_ref(),"q"|"from"|"size"|"sort_by_f") }
         else { matches!(k.as_ref(),"q"|"page"|"per_page"|"sort"|"order") };
         if !allowed || !seen.insert(k.to_string()) || v.chars().any(char::is_control) { return Err("不允许的 API 参数".into()); }
     }
@@ -137,4 +139,25 @@ pub fn network(tokens: Tokens, m: &Message) -> Result<Value,String> {
     let t=match p { Platform::Github=>tokens.github,Platform::Gitee=>tokens.gitee };
     let accept=m.args.get("accept").and_then(Value::as_str).unwrap_or("application/json");
     request(url,p,&t,accept)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn gitee_search_uses_current_route_and_parameters() {
+        let url=api_url(Platform::Gitee,"/search/repos?q=HuLa&from=100&size=100&sort_by_f=count.star%3Adesc").unwrap();
+        assert_eq!(url.path(),"/api/v5/search/repos");
+    }
+
+    #[test]
+    fn gitee_search_rejects_legacy_pagination_parameters() {
+        assert!(api_url(Platform::Gitee,"/search/repos?q=HuLa&page=1&per_page=100").is_err());
+    }
+
+    #[test]
+    fn github_search_route_is_unchanged() {
+        assert!(api_url(Platform::Github,"/search/repositories?q=rust&page=1&per_page=30").is_ok());
+    }
 }

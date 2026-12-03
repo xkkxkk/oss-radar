@@ -73,9 +73,26 @@ let dom=new JSDOM(html,{url:'https://oss.localhost/index.html',runScripts:'dange
   check('close invalidates pending preview',()=>{const before=w.eval('previewEpoch');w.closeDrawer();assert.equal(w.eval('previewEpoch'),before+1);});
   w.eval("desktopPrefs={q:'legacy query',lang:'Rust',stars:1234,days:90,pp:30,sort:'f'};loadState();");
   check('legacy native preferences migrate without losing thresholds',()=>{assert.equal(w.document.querySelector('#kw').value,'legacy query');assert.equal(w.document.querySelector('#lang').value,'Rust');assert.equal(w.document.querySelector('#stars').value,'>1233');assert.equal(w.document.querySelector('#sort').value,'forks');});
+  check('Gitee search normalizes the current search API response',()=>{
+    const item=w.normGitee({title:'HuLaSpark/HuLa',name:'HuLa',url:'https://gitee.com/HuLaSpark/HuLa',description:'chat',stars:1616,forks:638,last_push_at:'2026-11-24 13:22:06',owner:'HuLaSpark',path:'HuLa',languages:['Vue','TypeScript','Rust'],license:'Apache-2.0'});
+    assert.equal(item.full,'HuLaSpark/HuLa');assert.equal(item.url,'https://gitee.com/HuLaSpark/HuLa');assert.equal(item.stars,1616);assert.equal(item.forks,638);assert.equal(item.lang,'Vue');assert.deepEqual(Array.from(item.languages),['Vue','TypeScript','Rust']);assert.equal(item.license,'Apache-2.0');
+  });
+  check('Gitee search request uses current endpoint and offset pagination',()=>{
+    w.eval("state.keyword='HuLa';state.language='';state.pages.gitee=3;state.sort='stars';");
+    assert.equal(w.buildGiteeSearchPath(),'/search/repos?q=HuLa&from=200&size=100&sort_by_f=count.star%3Adesc');
+    w.eval("state.sort='forks';");
+    assert.equal(w.buildGiteeSearchPath(),'/search/repos?q=HuLa&from=200&size=100&sort_by_f=count.fork%3Adesc');
+  });
+  check('Gitee search requires a real query instead of fabricating empty-search matches',()=>{
+    w.eval("state.keyword='';state.language='';");assert.equal(w.buildGiteeSearchPath(),null);
+  });
+  w.ossDesktop.invoke=async()=>({status:200,headers:{},body:JSON.stringify({unexpected:[]})});
+  w.eval("state.tokens.gitee=true;state.keyword='HuLa';state.language='';state.pages.gitee=1;state.sort='best';state.items=[];state.stars='';state.pushed='';state.noArch=false;state.noFork=false;");
+  await w.searchGitee();
+  check('Gitee search surfaces malformed success bodies as errors',()=>{assert.equal(w.eval('state.status.gitee'),'error');assert.match(w.eval('state.errors.gitee.message'),/响应格式/);});
   check('duplicate Markdown heading anchors remain distinct',()=>{const safe=w.sanitizeHTML('<h2>Hello world</h2><h2>Hello world</h2>');assert.match(safe,/id="hello-world"/);assert.match(safe,/id="hello-world-1"/);});
   // All 100 records can be filtered out without ending Gitee pagination.
-  w.ossDesktop.invoke=async(command,args)=>({status:200,headers:{},body:JSON.stringify(Array.from({length:100},(_,i)=>({full_name:'owner/repo'+i,name:'repo'+i,stargazers_count:0,language:'Go',owner:{login:'owner'}})))});
+  w.ossDesktop.invoke=async(command,args)=>({status:200,headers:{},body:JSON.stringify({total_count:200,data:Array.from({length:100},(_,i)=>({title:'owner/repo'+i,name:'repo'+i,url:'https://gitee.com/owner/repo'+i,stars:0,languages:['Go'],owner:'owner',path:'repo'+i}))})});
   w.eval("state.tokens.gitee=true;state.keyword='rust';state.language='Rust';state.items=[];state.stars='';state.pushed='';state.noArch=false;state.noFork=false;");
   await w.searchGitee();
   check('Gitee pagination uses raw count not filtered count',()=>{assert.equal(w.eval('state.items.length'),0);assert.equal(w.eval('state.hasMore.gitee'),true);assert.equal(w.eval('state.status.gitee'),'filtered');});

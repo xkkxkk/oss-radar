@@ -126,13 +126,23 @@ pub fn run<E:FnMut(Value)>(job:&str,allow:bool,cancel:&AtomicBool,tokens:&Tokens
             if let Some((_,value))=queries.get(&key,now){candidates.extend(value.as_array().into_iter().flatten().cloned());continue;}
             let response=(||->Result<Value,String>{
                 // Only the individual application name leaves the machine.
-                let mut url=bridge::api_url(platform,"/search/repositories")?;
-                url.query_pairs_mut().append_pair("q",name).append_pair("per_page","10").append_pair("page","1");
+                let (route,items_key)=match platform {
+                    Platform::Github=>("/search/repositories","items"),
+                    Platform::Gitee=>("/search/repos","data"),
+                };
+                let mut url=bridge::api_url(platform,route)?;
+                match platform {
+                    Platform::Github=>{url.query_pairs_mut().append_pair("q",name).append_pair("per_page","10").append_pair("page","1");},
+                    Platform::Gitee=>{url.query_pairs_mut().append_pair("q",name).append_pair("from","0").append_pair("size","10");},
+                }
                 let response=bridge::request(url,platform,token,"application/json")?;
                 if response["status"]!=200{return Err(format!("{pf} 名称匹配失败（HTTP {}）",response["status"]));}
                 let body:Value=serde_json::from_str(text(&response,"body")).map_err(|_|format!("{pf} 响应格式异常"))?;
-                let items=body.as_array().or_else(||body["items"].as_array()).ok_or_else(||format!("{pf} 候选列表格式异常"))?;
-                Ok(json!(items.iter().take(10).filter_map(|item|repo_key(&json!({"platform":pf,"full":item["full_name"]})).map(|(_,repo)|json!({"repo":repo}))).collect::<Vec<_>>()))
+                let items=body[items_key].as_array().ok_or_else(||format!("{pf} 候选列表格式异常"))?;
+                Ok(json!(items.iter().take(10).filter_map(|item|{
+                    let full=if pf=="gitee" { item["title"].as_str().unwrap_or("") } else { item["full_name"].as_str().unwrap_or("") };
+                    repo_key(&json!({"platform":pf,"full":full})).map(|(_,repo)|json!({"repo":repo}))
+                }).collect::<Vec<_>>()))
             })();
             if cancel.load(Ordering::SeqCst){break;}
             match response{Ok(value)=>{queries.put(&key,value.clone(),now);candidates.extend(value.as_array().into_iter().flatten().cloned());},Err(e)=>errors.push(json!(e))}
