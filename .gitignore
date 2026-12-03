@@ -16,3 +16,4 @@ mdtest.txt
 # 本地令牌（绝不提交）
 data/
 *.token
+/tests/node_modules/

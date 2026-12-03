@@ -1,4 +1,5 @@
 fn main() {
+    if std::env::var("CARGO_CFG_TARGET_OS").as_deref() != Ok("windows") { return; }
     let mut r = winres::WindowsResource::new();
     r.set_icon("assets/icon.ico");
     r.set("ProductName", "开源项目雷达");

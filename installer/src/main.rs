@@ -1,5 +1,8 @@
 #![windows_subsystem = "windows"]
 
+mod installation;
+mod preflight;
+
 use std::io::Write as _;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -77,6 +80,7 @@ fn log(line: &str) {
 enum Ev {
     Step(f32, String),
     Done(PathBuf),
+    Cancelled,
     Err(String),
 }
 
@@ -87,27 +91,29 @@ fn default_dir() -> PathBuf {
     }
 }
 
-fn installed_exe() -> Option<PathBuf> {
-    let p = default_dir().join(format!("{}.exe", APP_NAME));
-    if p.exists() {
-        Some(p)
-    } else {
-        None
-    }
+fn installed_dir() -> Option<PathBuf> {
+    // Read once at startup. Explicit UTF-8 preserves Chinese and spaced paths.
+    let registered = hidden("powershell.exe")
+        .args(["-NoProfile", "-NonInteractive", "-Command",
+            "[Console]::OutputEncoding = New-Object System.Text.UTF8Encoding($false); $ErrorActionPreference = 'Stop'; try { $p = Get-ItemPropertyValue -LiteralPath 'HKCU:\\Software\\Microsoft\\Windows\\CurrentVersion\\Uninstall\\OssRadar' -Name InstallLocation; [Console]::Write($p) } catch { exit 1 }"])
+        .output().ok().filter(|o| o.status.success())
+        .and_then(|o| String::from_utf8(o.stdout).ok())
+        .filter(|s| !s.is_empty()).map(PathBuf::from);
+    installation::find_existing(registered, &default_dir())
 }
 
-fn install(tx: &Sender<Ev>, dir: &Path, desktop: bool) -> Result<PathBuf, String> {
+fn install(tx: &Sender<Ev>, dir: &Path, desktop: bool) -> Result<Option<PathBuf>, String> {
     let dir = dir.to_path_buf();
     let exe = dir.join(format!("{}.exe", APP_NAME));
+
+    let _ = tx.send(Ev::Step(0.0, "正在检查运行中的程序，请留意确认窗口…".into()));
+    if !preflight::prepare(&exe)? {
+        return Ok(None);
+    }
 
     let _ = tx.send(Ev::Step(0.03, "正在准备安装目录…".into()));
     std::fs::create_dir_all(&dir).map_err(|e| format!("创建目录失败：{e}"))?;
     std::fs::create_dir_all(dir.join("data")).map_err(|e| format!("创建目录失败：{e}"))?;
-
-    let _ = hidden("taskkill")
-        .args(["/F", "/IM", &format!("{}.exe", APP_NAME)])
-        .output();
-    std::thread::sleep(Duration::from_millis(300));
 
     let _ = tx.send(Ev::Step(0.10, "正在写入程序文件…".into()));
     {
@@ -129,6 +135,10 @@ fn install(tx: &Sender<Ev>, dir: &Path, desktop: bool) -> Result<PathBuf, String
         f.flush().map_err(|e| format!("写入程序失败：{e}"))?;
     }
 
+    std::fs::write(dir.join("marked-LICENSE.md"), include_bytes!("../../web/vendor/marked-LICENSE.md"))
+        .map_err(|e| format!("写入第三方许可证失败：{e}"))?;
+    std::fs::write(dir.join("WebView2安装说明.txt"), "需要 Microsoft Edge WebView2 Runtime，本安装包不内置运行时。\r\n缺失时下载并运行微软官方安装程序（自动匹配架构，需要联网）：\r\nhttps://go.microsoft.com/fwlink/p/?LinkId=2124703\r\n安装完成后重新打开客户端。\r\n")
+        .map_err(|e| format!("写入运行时说明失败：{e}"))?;
     std::fs::write(dir.join("卸载.cmd"), uninstall_cmd())
         .map_err(|e| format!("写卸载脚本失败：{e}"))?;
 
@@ -141,7 +151,7 @@ fn install(tx: &Sender<Ev>, dir: &Path, desktop: bool) -> Result<PathBuf, String
     register(&dir, &exe);
 
     let _ = tx.send(Ev::Step(1.0, "安装完成".into()));
-    Ok(dir)
+    Ok(Some(dir))
 }
 
 /// 卸载脚本：只有中文文件名用 GBK 字节拼进去，路径全靠 %~dp0，避免编码问题
@@ -330,6 +340,8 @@ enum Phase {
 
 struct Setup {
     phase: Phase,
+    existing_dir: Option<PathBuf>,
+    updating: bool,
     dir: String,
     desktop: bool,
     launch: bool,
@@ -349,9 +361,12 @@ impl Setup {
     fn new(cc: &eframe::CreationContext<'_>) -> Self {
         install_fonts(&cc.egui_ctx);
         apply_theme(&cc.egui_ctx);
+        let existing_dir = installed_dir();
         let mut s = Setup {
             phase: Phase::Ready,
-            dir: default_dir().display().to_string(),
+            dir: existing_dir.clone().unwrap_or_else(default_dir).display().to_string(),
+            updating: existing_dir.is_some(),
+            existing_dir,
             desktop: true,
             launch: true,
             pct: 0.0,
@@ -387,17 +402,21 @@ impl Setup {
             self.detail = "请先选择安装目录".to_string();
             return;
         }
+        self.updating = installation::installed_in(&dir);
         self.phase = Phase::Run;
         self.pct = 0.0;
-        self.detail = "正在安装…".to_string();
+        self.detail = if self.updating { "正在覆盖更新…" } else { "正在安装…" }.to_string();
         let (tx, rx) = channel();
         self.rx = Some(rx);
         let desktop = self.desktop;
         std::thread::spawn(move || {
             std::thread::sleep(Duration::from_millis(150));
             match install(&tx, &dir, desktop) {
-                Ok(p) => {
+                Ok(Some(p)) => {
                     let _ = tx.send(Ev::Done(p));
+                }
+                Ok(None) => {
+                    let _ = tx.send(Ev::Cancelled);
                 }
                 Err(e) => {
                     let _ = tx.send(Ev::Err(e));
@@ -432,6 +451,12 @@ impl Setup {
                         self.open_app();
                         self.close_at = None;
                     }
+                }
+                Ev::Cancelled => {
+                    self.phase = Phase::Ready;
+                    self.pct = 0.0;
+                    self.detail.clear();
+                    self.rx = None;
                 }
                 Ev::Err(e) => {
                     self.phase = Phase::Bad;
@@ -548,16 +573,24 @@ impl eframe::App for Setup {
                     ui.add_space(16.0);
                     let (title, tcolor, sub) = match self.phase {
                         Phase::Ready => (
-                            if installed_exe().is_some() {
-                                "已安装，可重新安装".to_string()
+                            if installation::installed_in(Path::new(self.dir.trim())) {
+                                "已安装，可覆盖更新".to_string()
+                            } else if self.existing_dir.is_some() {
+                                "检测到已有安装".to_string()
                             } else {
                                 "准备安装".to_string()
                             },
                             c_text(),
-                            "选好安装位置，点「立即安装」就行。".to_string(),
+                            if installation::installed_in(Path::new(self.dir.trim())) {
+                                "将替换此目录的程序文件，保留已保存的令牌和设置；请先退出客户端。".to_string()
+                            } else if let Some(dir) = &self.existing_dir {
+                                format!("原安装位置：{}。当前选择了其他目录，将另行安装并更新快捷方式；原目录不会自动删除。", dir.display())
+                            } else {
+                                "选好安装位置，点「立即安装」就行。".to_string()
+                            },
                         ),
                         Phase::Run => (
-                            "正在安装".to_string(),
+                            (if self.updating { "正在覆盖更新" } else { "正在安装" }).to_string(),
                             c_text(),
                             if self.detail.is_empty() {
                                 "正在处理…".to_string()
@@ -565,7 +598,7 @@ impl eframe::App for Setup {
                                 self.detail.clone()
                             },
                         ),
-                        Phase::Ok => ("安装完成".to_string(), c_ok(), self.detail.clone()),
+                        Phase::Ok => ((if self.updating { "更新完成" } else { "安装完成" }).to_string(), c_ok(), self.detail.clone()),
                         Phase::Bad => ("安装失败".to_string(), c_err(), self.detail.clone()),
                     };
                     ui.label(egui::RichText::new(title).size(15.5).strong().color(tcolor));
@@ -734,7 +767,7 @@ impl eframe::App for Setup {
             let ui = &mut right;
             match self.phase {
                 Phase::Ready | Phase::Bad => {
-                    if primary(ui, "立即安装", 128.0, 40.0).clicked() {
+                    if primary(ui, if installation::installed_in(Path::new(self.dir.trim())) { "覆盖更新" } else { "立即安装" }, 128.0, 40.0).clicked() {
                         self.start();
                     }
                 }
@@ -1123,14 +1156,16 @@ fn main() -> eframe::Result {
     }
     if std::env::args().any(|a| a == "--install-quiet") {
         let (tx, _rx) = channel();
-        let r = install(&tx, &default_dir(), true);
-        let _ = std::fs::write(
-            std::env::temp_dir().join("oss_radar_install_result.txt"),
-            match &r {
-                Ok(p) => format!("ok {}", p.display()),
-                Err(e) => format!("err {e}"),
-            },
-        );
+        // Even quiet installation requires explicit consent to close a running app.
+        // Cancellation/detection failure must not write a result file either.
+        if let Ok(Some(p)) = install(&tx, &default_dir(), true) {
+            let _ = std::fs::write(
+                std::env::temp_dir().join("oss_radar_install_result.txt"),
+                format!("ok {}", p.display()),
+            );
+        } else {
+            std::process::exit(1);
+        }
         return Ok(());
     }
     #[cfg(windows)]

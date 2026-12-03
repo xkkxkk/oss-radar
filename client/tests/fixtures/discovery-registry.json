@@ -1,0 +1,7 @@
+[
+  {"id":"b","name":" 应用   App ","version":"","publisher":"Publisher","homepage":"","architecture":"x64","registryView":"Registry32"},
+  {"id":"a","name":"应用 App","version":"","publisher":"Publisher","homepage":"https://github.com/o/app","architecture":"x64","registryView":"Registry64"},
+  {"id":"c","name":"应用 App","version":"2.0","publisher":"Publisher","architecture":"x64"},
+  {"id":"d","name":"应用 App","version":"","publisher":"Publisher","architecture":"x86"},
+  {"id":"e","name":"应用 App","version":"","publisher":"Other","architecture":"x64"}
+]

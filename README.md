@@ -39,7 +39,7 @@
 - **`setup-x.y.z.exe`**（安装包）：QQ 风格安装向导，可选安装目录、创建桌面快捷方式、开始菜单 entry，带卸载程序
 - **`portable-x.y.z.zip`**（绿色版）：解压即用，令牌存在解压目录下的 `data/`，不写注册表
 
-> Windows 10 / 11，无需安装运行时。
+> Windows 10 / 11，需要 Microsoft Edge WebView2 Runtime（不内置）。[直接下载微软在线安装程序](https://go.microsoft.com/fwlink/p/?LinkId=2124703)，自动匹配架构；安装后重新打开客户端。
 
 ### 使用
 
@@ -69,7 +69,7 @@
 # 新机器第一次：安装 Rust + 写镜像配置（VS Build Tools 需自行安装，脚本会检测）
 powershell -ExecutionPolicy Bypass -File tools\setup.ps1
 
-# 编译 client → installer，顺手跑 --mdtest
+# 编译 client → installer，运行 Rust 与共享网页回归测试
 powershell -ExecutionPolicy Bypass -File tools\build.ps1
 
 # 打包绿色版 zip + 复制安装包到 dist/
@@ -97,11 +97,17 @@ cargo build --release --manifest-path installer\Cargo.toml
 
 `web/index.html` 是单文件，没有依赖，直接用浏览器打开，或部署到任意静态托管。
 
+客户端顶部的地球按钮“浏览器打开”会在默认浏览器中打开当前内嵌网页版，并把客户端已保存的 GitHub / Gitee 令牌单向带入。网页端修改不会回写客户端；交接的令牌仅在当前页面内存中使用，不写入 localStorage。关闭或刷新页面后，请从客户端再次打开。
+
+交接通过仅监听 `127.0.0.1` 的随机端口和随机入口完成，不把令牌写进导出文件或打开的 URL；响应禁止缓存，成功传送一次后关闭入口，未使用的入口在 90 秒后过期。不要分享交接地址；该机制不防御已经能读取本机进程内存的恶意软件。浏览器中的 API 请求仍受平台 CORS 和网络策略限制，并非借用客户端网络代理。
+
+标题栏图标和启动时隐藏子进程的变更需重新编译客户端。执行 `tools/build.ps1` 成功后再执行 `tools/dist.ps1`，安装新的分发包；仅修改 HTML 不会更新已安装 EXE。
+
 ## 目录结构
 
 ```
 oss-radar/
-├── client/              桌面客户端（Rust + eframe/egui）
+├── client/              桌面客户端（Rust + tao/wry + WebView2，共用 web/index.html）
 │   ├── src/
 │   │   ├── main.rs      界面、状态、README 渲染、说明弹窗、自检
 │   │   ├── net.rs       GitHub / Gitee API、搜索、详情、README 拉取
@@ -136,8 +142,8 @@ oss-radar/
 
 ## 技术栈
 
-- 桌面端：Rust + [eframe](https://github.com/emilk/egui) 0.38（glow 渲染）、ureq 2（HTTP）、aes-gcm（令牌加密）、winres（图标嵌入）
-- 网页版：原生 HTML / CSS / JS，零依赖
+- 桌面端：Rust + tao/wry（WebView2 渲染，共享网页界面）、ureq 2（HTTP）、aes-gcm（令牌加密）、winres（图标嵌入）
+- 网页版：原生 HTML / CSS / JS，内联 marked 18.0.12（MIT）；无运行时 CDN 依赖
 - 安装器：Rust + eframe，快捷方式与注册表通过 PowerShell / reg 完成
 
 ## 已知限制

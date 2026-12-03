@@ -39,6 +39,8 @@ Copy-Item $clientExe $stage
 项目主页：https://github.com/xkkxkk/oss-radar
 '@ | Set-Content (Join-Path $stage "使用说明.txt") -Encoding UTF8
 
+Copy-Item (Join-Path $root "web/vendor/marked-LICENSE.md") (Join-Path $stage "marked-LICENSE.md")
+
 $zip = Join-Path $dist "oss-radar-portable-$Version.zip"
 if (Test-Path $zip) { Remove-Item $zip -Force }
 Compress-Archive -Path (Join-Path $stage "*") -DestinationPath $zip -CompressionLevel Optimal

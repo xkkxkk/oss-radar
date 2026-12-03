@@ -1,0 +1,7 @@
+{
+  "name": "oss-radar-web-tests",
+  "private": true,
+  "version": "1.0.0",
+  "scripts": { "test": "node web.test.cjs && node scroll.test.cjs && node drawer-resize.test.cjs && node favorites.test.cjs && node updates.test.cjs && node discovery.test.cjs && node messages.test.cjs && node settings.test.cjs && node motion.test.cjs && node downloads.test.cjs && node candidate-details.test.cjs" },
+  "devDependencies": { "jsdom": "26.1.0" }
+}

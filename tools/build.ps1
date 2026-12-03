@@ -1,8 +1,9 @@
 ﻿# 编译 client 和 installer（release）
-# 用法：powershell -ExecutionPolicy Bypass -File tools\build.ps1 [-SkipInstaller] [-Clean]
+# 用法：powershell -ExecutionPolicy Bypass -File tools\build.ps1 [-SkipInstaller] [-Clean] [-KeepTestDependencies]
 param(
     [switch]$SkipInstaller,
-    [switch]$Clean
+    [switch]$Clean,
+    [switch]$KeepTestDependencies
 )
 $ErrorActionPreference = "Stop"
 $root = Split-Path -Parent $PSScriptRoot
@@ -22,24 +23,34 @@ function Build-One($name) {
     return $exe
 }
 
+if (-not (Get-Command node -ErrorAction SilentlyContinue) -or -not (Get-Command npm -ErrorAction SilentlyContinue)) {
+    throw "共享网页回归测试需要 Node.js 18+ 与 npm。请安装后重新运行 build.ps1。"
+}
+$nodeMajor = [int]((& node -p "process.versions.node.split('.')[0]").Trim())
+if ($nodeMajor -lt 18) { throw "共享网页测试需要 Node.js 18+" }
 $sw = [Diagnostics.Stopwatch]::StartNew()
 $clientExe = Build-One "client"
 if (-not $SkipInstaller) {
     # installer 用 include_bytes! 内嵌 client 的 exe，必须先编 client
     $setupExe = Build-One "installer"
 }
-$sw.Stop()
-Write-Host "`n全部完成，耗时 $([math]::Round($sw.Elapsed.TotalMinutes, 1)) 分钟" -ForegroundColor Green
-
-# 顺手跑一次 README 渲染自检
-Write-Host "`n===== --mdtest =====" -ForegroundColor Cyan
-Push-Location (Join-Path $root "client")
+# 新客户端的实际回归检查，不再运行旧 egui --mdtest。
+Push-Location $root
 try {
-    & $clientExe --mdtest | Out-Null
-    Start-Sleep -Milliseconds 500
-    if (Test-Path "mdtest.txt") {
-        $bad = Get-Content "mdtest.txt" | Select-String -Pattern "CONTAMINATED|BAD"
-        if ($bad) { Write-Host "[warn] mdtest 有异常项：" -ForegroundColor Yellow; $bad | ForEach-Object { "  " + $_.Line } }
-        else { Write-Host "[ok] mdtest 全部通过" -ForegroundColor Green }
-    }
-} finally { Pop-Location }
+    & cargo test --manifest-path client/Cargo.toml
+    if ($LASTEXITCODE -ne 0) { throw "客户端测试失败" }
+    & npm --prefix tests ci --no-audit --no-fund
+    if ($LASTEXITCODE -ne 0) { throw "网页测试依赖安装失败" }
+    & npm --prefix tests test
+    if ($LASTEXITCODE -ne 0) { throw "共享网页回归失败" }
+} finally {
+    try {
+        if (-not $KeepTestDependencies) {
+            & node (Join-Path $PSScriptRoot "clean-test-dependencies.cjs")
+            if ($LASTEXITCODE -ne 0) { Write-Warning "测试依赖清理未完成；请关闭占用文件的进程后重试。" }
+        }
+    } finally { Pop-Location }
+}
+$sw.Stop()
+Write-Host "`n编译与测试通过，耗时 $([math]::Round($sw.Elapsed.TotalMinutes, 1)) 分钟" -ForegroundColor Green
+Write-Host "[next] 此步骤只更新 target/，不更新 dist/。安装或发布前请执行 tools\dist.ps1，避免使用旧安装包。" -ForegroundColor Yellow

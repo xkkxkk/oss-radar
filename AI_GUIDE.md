@@ -1,3 +1,5 @@
+> 共享网页客户端迁移说明：默认入口已改为 `client/src/desktop.rs`（tao/wry/WebView2），直接编译嵌入 `web/index.html`。`client/src/legacy.rs` 和下文 egui 客户端细节仅为历史参考，不再参与默认构建。安装器仍使用 egui。新验证入口为 `cargo test --manifest-path client/Cargo.toml` 与 `npm --prefix tests ci && npm --prefix tests test`；旧 `--shot` / `--mdtest` 不再可用。WebView2 不随包内置，缺失时链接到 https://go.microsoft.com/fwlink/p/?LinkId=2124703 。
+
 # AI 协作指南
 
 给 AI 助手的项目速览。读完这一页就能开始干活，细节再看 [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md)。

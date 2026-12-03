@@ -4,6 +4,7 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>开源项目雷达 · 一键同搜 GitHub + Gitee</title>
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%236392ff' stroke-width='2'%3E%3Ccircle cx='12' cy='12' r='9'/%3E%3Cellipse cx='12' cy='12' rx='4' ry='9'/%3E%3Cpath d='M3 12h18'/%3E%3C/svg%3E">
 <style>
 *{box-sizing:border-box;margin:0;padding:0}
 :root{
@@ -25,7 +26,8 @@
   --mono:ui-monospace,SFMono-Regular,"SF Mono",Consolas,"Liberation Mono",monospace;
   --sans:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
 }
-html,body{height:100%}
+html{min-height:100%}
+body{min-height:100vh}
 body{
   background:var(--bg);color:var(--text);font-family:var(--sans);
   font-size:14px;line-height:1.6;-webkit-font-smoothing:antialiased;
@@ -39,6 +41,10 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 ::selection{background:rgba(99,146,255,.35)}
 
 /* 顶栏 */
+.topbar{transition:transform 220ms ease;will-change:transform}
+.topbar.is-hidden{transform:translateY(-100%);pointer-events:none}
+.topbar:focus-within{transform:none;pointer-events:auto;transition:none}
+@media(prefers-reduced-motion:reduce){.topbar{transition:none}}
 .topbar{
   position:sticky;top:0;z-index:60;background:rgba(8,11,17,.84);
   backdrop-filter:blur(14px);-webkit-backdrop-filter:blur(14px);
@@ -123,12 +129,30 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 .tip b{color:var(--text)}
 .tip a{color:var(--accent);text-decoration:underline;text-underline-offset:2px}
 
-/* 令牌面板 */
-#tokenPanel{margin-top:12px;border-top:1px dashed var(--line-soft);padding-top:14px}
-.token-block{display:grid;grid-template-columns:1fr auto;gap:8px;align-items:end;margin-bottom:10px}
+/* 令牌设置：独立模态窗口，输入与动作明确分组 */
+.token-dialog{margin:auto;width:min(820px,calc(100vw - 32px));max-height:calc(100dvh - 48px);padding:0;color:var(--text);background:var(--panel);border:1px solid var(--line);border-radius:16px;box-shadow:0 28px 90px #0009;color-scheme:dark}
+.token-dialog::backdrop{background:rgba(3,7,15,.72);backdrop-filter:blur(5px)}
+.token-dialog-head{display:flex;align-items:center;justify-content:space-between;gap:16px;padding:20px 24px;border-bottom:1px solid var(--line-soft)}
+.token-dialog h2{font-size:20px;line-height:1.4}
+.token-dialog-head p{margin-top:4px;font-size:13px;color:var(--muted)}
+.token-dialog .icon-btn{width:44px;height:44px}
+.token-dialog .field>label{color:var(--text);font-size:13px;letter-spacing:0}
+.token-dialog .field>label .opt{color:var(--muted)}
+.token-dialog .btn:disabled{opacity:.55;cursor:wait}
+#tokenPanel{padding:24px}
+.token-block{margin-bottom:8px}
+.token-block+.token-row{margin-bottom:24px!important}
 .token-block .field{margin:0}
+.token-controls{display:flex;align-items:center;gap:8px;margin-top:6px}
+.token-controls input{flex:1;min-width:0;width:auto;min-height:44px}
+.token-actions{display:flex;gap:8px;flex-shrink:0}
+.token-actions .btn{min-height:44px;white-space:nowrap;padding:9px 14px}
+.token-actions .token-delete{color:#ff9999;background:transparent}
 .token-row{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:2px}
 .verify-out{font-size:12px;color:var(--muted);min-width:0;word-break:break-word}
+.token-dialog :focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.token-dialog-foot{padding:0 24px 20px;display:flex;justify-content:flex-end}
+@media(max-width:600px){.token-controls{flex-wrap:wrap}.token-controls input{flex-basis:100%}.token-actions{width:100%;justify-content:flex-end}#tokenPanel{padding:20px}.token-dialog-head{padding:16px 20px}}
 
 /* 快捷标签 */
 .quick{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin:0 0 14px}
@@ -236,18 +260,34 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
   background-size:400% 100%;animation:sh 1.3s ease infinite}
 @keyframes sh{0%{background-position:100% 50%}100%{background-position:0 50%}}
 
-.more-wrap{display:flex;justify-content:center;margin-top:20px}
+.more-wrap{display:flex;align-items:center;justify-content:center;gap:12px;flex-wrap:wrap;min-height:56px;margin-top:20px;color:var(--muted);font-size:13px}
+.more-wrap .btn{min-height:44px}
+.more-wrap .btn:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media(prefers-reduced-motion:reduce){.more-wrap .spin{animation:none}}
 
 /* 抽屉 */
 .scrim{position:fixed;inset:0;background:rgba(4,6,10,.6);z-index:80;opacity:0;pointer-events:none;transition:opacity .2s;backdrop-filter:blur(2px)}
 .scrim.on{opacity:1;pointer-events:auto}
 .drawer{
-  position:fixed;top:0;right:0;height:100%;width:min(760px,94vw);z-index:90;
+  position:fixed;top:0;right:0;height:100%;width:var(--drawer-width,min(760px,94vw));max-width:100vw;z-index:90;
   background:var(--panel);border-left:1px solid var(--line);transform:translateX(102%);
   transition:transform .26s cubic-bezier(.4,0,.2,1);display:flex;flex-direction:column;
   box-shadow:-24px 0 60px rgba(0,0,0,.5);
 }
 .drawer.on{transform:translateX(0)}
+.drawer-resize{position:absolute;left:-10px;top:0;bottom:0;width:20px;z-index:2;cursor:ew-resize;touch-action:none;outline:none}
+.drawer-resize::before{content:"";position:absolute;left:9px;top:0;bottom:0;width:2px;background:transparent}
+.drawer-resize::after{content:"";position:absolute;left:6px;top:50%;transform:translateY(-50%);width:6px;height:48px;border-radius:6px;background:var(--muted);border:1px solid var(--panel)}
+.drawer-resize:hover::before,.drawer-resize:focus-visible::before,.drawer-resizing .drawer-resize::before{background:var(--accent)}
+.drawer-resize:hover::after,.drawer-resize:focus-visible::after,.drawer-resizing .drawer-resize::after{background:var(--accent)}
+.drawer-resize:focus-visible::after{outline:2px solid var(--text);outline-offset:3px}
+.drawer-resize[aria-disabled="true"]{display:none}
+.drawer-width-toggle{min-width:44px;min-height:44px;padding:0 10px;flex-shrink:0}
+body.drawer-resizing,body.drawer-resizing *{cursor:ew-resize!important;user-select:none!important}
+body.drawer-resizing iframe{pointer-events:none}
+@media(pointer:coarse){.drawer-resize{left:-22px;width:44px}.drawer-resize::before{left:21px}.drawer-resize::after{left:18px}}
+@media(max-width:760px){.drawer-width-toggle{display:none}}
+@media(prefers-reduced-motion:reduce){.drawer{transition:none}}
 .drawer-head{padding:16px 20px;border-bottom:1px solid var(--line-soft);display:flex;gap:12px;align-items:flex-start;flex-shrink:0;background:rgba(17,23,37,.96)}
 .drawer-head .dh-main{flex:1;min-width:0;display:flex;flex-direction:column;gap:5px}
 .drawer-head .dh-name{font-family:var(--mono);font-size:15px;font-weight:600;word-break:break-all;display:flex;align-items:center;gap:7px;flex-wrap:wrap}
@@ -264,7 +304,7 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 }
 .stat-pill b{font-weight:600;color:var(--text);font-family:var(--mono)}
 .drawer-actions{display:flex;gap:8px;padding:0 20px 12px;flex-shrink:0;flex-wrap:wrap}
-.drawer-scroll{flex:1;overflow-y:auto;padding:18px 20px 40px}
+.drawer-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;overflow-anchor:none;padding:18px 20px 40px}
 .drawer-scroll::-webkit-scrollbar{width:9px}
 .drawer-scroll::-webkit-scrollbar-thumb{background:#2a3549;border-radius:9px}
 .drawer-scroll::-webkit-scrollbar-track{background:transparent}
@@ -390,6 +430,34 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 }
 .help-foot .hint{font-size:11.5px;color:var(--dim);flex:1;line-height:1.5}
 
+.favorite-btn{position:absolute;right:60px;top:18px;width:36px;height:36px;display:grid;place-items:center;border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--muted);cursor:pointer}
+.card-actions{position:absolute;top:12px;right:12px;display:flex;align-items:center;gap:8px;z-index:3}
+.card-actions>button{position:static;width:44px;height:44px;display:grid;place-items:center;border-radius:10px;opacity:1}
+.card-actions svg{width:18px;height:18px;stroke-width:1.8}
+.card .card-top{padding-right:100px}
+.card-actions>button:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+@media (hover:hover) and (pointer:fine){
+ .card-actions{opacity:0;pointer-events:none;transition:opacity 120ms ease-out}
+ .card:hover .card-actions,.card:focus-within .card-actions{opacity:1;pointer-events:auto}
+}
+@media (prefers-reduced-motion:reduce){.card-actions{transition:none}}
+.favorite-btn[aria-pressed="true"]{color:var(--accent);border-color:var(--accent)}
+.favorite-btn:focus-visible,.favorite-open:focus-visible,.favorite-remove:focus-visible{outline:2px solid var(--accent);outline-offset:3px}
+.favorites-dialog{margin:auto;width:min(640px,92vw);max-height:80vh;padding:0;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--text);box-shadow:0 24px 80px #0008}
+.favorites-dialog::backdrop{background:rgba(4,6,10,.7);backdrop-filter:blur(3px)}
+.favorites-head{display:flex;align-items:flex-start;justify-content:space-between;padding:22px;border-bottom:1px solid var(--line-soft)}
+.favorites-head h2{font-size:18px;margin:0}.favorites-head p{color:var(--muted);font-size:12px;margin:5px 0 0}
+.favorites-list{padding:12px 22px 22px;overflow-y:auto;max-height:60vh}
+.favorites-list,.updates-content{scrollbar-width:thin;scrollbar-color:#2a3549 transparent;color-scheme:dark}
+.favorites-list::-webkit-scrollbar,.updates-content::-webkit-scrollbar{width:9px}
+.favorites-list::-webkit-scrollbar-thumb,.updates-content::-webkit-scrollbar-thumb{background:#2a3549;border-radius:9px}
+.favorites-list::-webkit-scrollbar-track,.updates-content::-webkit-scrollbar-track{background:transparent}
+.favorite-row{display:flex;gap:12px;align-items:center;border-bottom:1px solid var(--line-soft);padding:16px 0}
+.favorite-open{flex:1;min-width:0;text-align:left;background:none;border:0;color:var(--text);cursor:pointer}
+.favorite-open strong{display:block;color:var(--accent);overflow-wrap:anywhere}.favorite-open small{display:block;color:var(--muted);margin-top:6px;overflow-wrap:anywhere}
+.favorite-remove{flex-shrink:0;min-height:36px;padding:6px 10px;background:none;border:1px solid var(--line);border-radius:8px;color:var(--muted);cursor:pointer}
+.favorites-empty{text-align:center;padding:48px 16px;color:var(--muted)}.favorites-empty svg{display:block;margin:0 auto 18px;color:var(--dim)}.favorites-empty h3{color:var(--text);font-size:16px;margin-bottom:8px}
+.updates-dialog{width:min(720px,94vw)}.updates-content{padding:20px 24px;max-height:65vh;overflow-y:auto}.updates-toolbar{display:flex;align-items:center;justify-content:space-between;gap:16px;flex-wrap:wrap}.updates-hint{font-size:12px;line-height:1.6;color:var(--muted);margin:10px 0 16px}.updates-content section{margin:22px 0}.updates-content h3{font-size:14px;margin-bottom:10px}.updates-content summary{cursor:pointer;padding:12px 0;border-top:1px solid var(--line)}#updatesStatus{font-size:13px;color:var(--accent);overflow-wrap:anywhere}#linkFields label{display:block;font-size:13px;margin:14px 0 6px}#linkFields input,#linkFields select{width:100%;min-height:40px;padding:8px 10px;border:1px solid var(--line);border-radius:8px;background:var(--bg);color:var(--text)}.update-entry{display:flex;align-items:center;gap:12px;border-bottom:1px solid var(--line-soft);padding:14px 0}.update-entry>div{flex:1;min-width:0}.update-entry strong,.update-entry small{display:block;overflow-wrap:anywhere}.update-entry small{color:var(--muted);font-size:12px;margin-top:5px}.update-entry .unread{color:var(--accent)}.updates-empty{display:flex;align-items:center;gap:12px;color:var(--muted);font-size:13px;padding:16px;background:var(--bg);border-radius:10px}.updates-empty svg{flex-shrink:0;color:var(--dim)}#updatesCount{min-width:18px;border-radius:9px;background:var(--accent);color:var(--bg);font-size:11px;font-weight:700}.card-name{padding-right:48px}.favorite-btn:disabled{opacity:.55;cursor:wait}
 @media (max-width:760px){
   .topbar-in{padding:10px 14px;gap:10px}
   .main{padding:14px 14px 70px}
@@ -401,9 +469,58 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
   .help-modal{width:94vw;max-height:86vh}
   .to-top{right:16px;bottom:16px;width:40px;height:40px}
 }
+
+/* 应用工作区：独立导航、单一内容区域 */
+#updatesDialog{width:100vw;max-width:none;height:100dvh;max-height:none;margin:0;border:0;border-radius:0;background:var(--bg)}
+#updatesDialog .favorites-head{height:96px;padding:24px 32px;box-sizing:border-box}
+#updatesDialog .updates-content{max-height:none;height:calc(100dvh - 96px);padding:0;overflow:auto}
+#updatesDesktop{display:grid;grid-template-columns:200px minmax(0,1fr);min-height:100%}
+.workspace-nav{padding:24px 16px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:8px}
+.workspace-nav button{text-align:left;min-height:44px;padding:12px 16px;border:0;border-radius:10px;background:transparent;color:var(--muted);cursor:pointer;font:inherit}
+.workspace-nav button[aria-current="page"]{background:rgba(99,146,255,.14);color:var(--accent)}
+.workspace-main{padding:28px 36px;min-width:0;max-width:1200px;width:100%;box-sizing:border-box}
+.workspace-panel[hidden]{display:none!important}
+.workspace-panel>h3{font-size:24px;margin:0 0 24px}
+#associationPanel{border:0;padding:0}#associationPanel>summary{display:none}
+.discovery-toolbar{display:flex;flex-wrap:wrap;gap:12px;margin:20px 0}
+.discovery-app{display:grid;grid-template-columns:minmax(180px,1fr) minmax(0,2fr);gap:16px 28px;padding:24px;margin:16px 0;background:var(--panel,var(--bg));border:1px solid var(--line);border-radius:16px}
+.discovery-app>strong{font-size:18px;align-self:start}.discovery-app>p.updates-hint{grid-column:1;margin:0}
+.discovery-app>label,.discovery-app>button,.discovery-app>[data-row-status]{grid-column:2}
+.discovery-candidate{display:flex;align-items:flex-start;gap:12px;border:1px solid var(--line);padding:16px;border-radius:12px;cursor:pointer}
+.discovery-candidate span{min-width:0}.discovery-candidate strong,.discovery-candidate small{display:block;overflow-wrap:anywhere}
+.discovery-candidate small{color:var(--muted);font-size:12px;line-height:1.7;margin-top:8px}
+.discovery-app input:not([type=radio]){display:block;width:100%;box-sizing:border-box;margin-top:8px;min-height:44px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:10px 12px;font:inherit}
+.discovery-app>button{justify-self:start;min-height:44px}#discoveryErrors:empty{display:none}
+@media(max-width:760px){#updatesDesktop{grid-template-columns:1fr}.workspace-nav{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--line);padding:12px}.workspace-nav button{white-space:nowrap}.workspace-main{padding:20px}.discovery-app{grid-template-columns:1fr}.discovery-app>*{grid-column:1!important}}
+/* 消息、设置与低干扰雷达背景 */
+.radar-atmosphere{position:fixed;inset:0;pointer-events:none;overflow:hidden;z-index:0;opacity:.16;color:var(--accent)}
+.radar-atmosphere svg{position:absolute;width:min(54vw,760px);height:min(54vw,760px);right:-22vw;top:12vh}.radar-sweep{transform-origin:center;animation:radar-turn 48s linear infinite}.radar-node{animation:radar-pulse 5s ease-in-out infinite alternate}
+@keyframes radar-turn{to{transform:rotate(360deg)}}@keyframes radar-pulse{to{opacity:.25}}
+html[data-motion="paused"] .radar-atmosphere *{animation-play-state:paused!important}@media(prefers-reduced-motion:reduce){.radar-atmosphere *{animation:none!important}}
+body>main{position:relative;z-index:1}
+.toolbar-icon{width:44px;height:44px;flex:0 0 44px;display:inline-grid;place-items:center;position:relative;padding:0}.toolbar-icon svg{width:18px;height:18px;stroke-width:1.8}.toolbar-icon:focus-visible{outline:2px solid var(--accent);outline-offset:3px}.toolbar-icon .tooltip{position:absolute;top:calc(100% + 8px);opacity:0;pointer-events:none;white-space:nowrap;background:#1b2434;border:1px solid var(--line);border-radius:7px;padding:5px 9px;color:var(--muted);font-size:11px;z-index:100}.toolbar-icon:hover .tooltip,.toolbar-icon:focus-visible .tooltip{opacity:1}
+#notificationPreview{position:fixed;right:20px;top:76px;width:min(390px,calc(100vw - 32px));max-height:min(520px,calc(100vh - 96px));overflow:auto;z-index:110;background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:10px;box-shadow:0 22px 60px #000a}#notificationPreview[hidden]{display:none}.preview-head{display:flex;align-items:center;justify-content:space-between;padding:8px}.preview-message{display:block;width:100%;border:0;border-top:1px solid var(--line-soft);background:transparent;color:var(--text);text-align:left;padding:12px;border-radius:8px;cursor:pointer}.preview-message:hover,.preview-message:focus-visible{background:rgba(99,146,255,.1)}
+.message-toolbar{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin-bottom:14px}.message-toolbar select{min-height:40px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px}.message-row{display:grid;grid-template-columns:auto minmax(0,1fr) auto;align-items:center;gap:14px;padding:16px 10px;border-bottom:1px solid var(--line-soft)}.message-row strong,.message-row small{display:block;overflow-wrap:anywhere}.message-row small{color:var(--muted);margin-top:5px}.messages-scroll{overflow:auto;min-height:0}.messages-live{color:var(--muted);font-size:12px}
+.settings-dialog{width:min(940px,94vw);height:min(680px,90vh);max-height:90vh;display:none;grid-template-rows:auto minmax(0,1fr);padding:0;border:1px solid var(--line);border-radius:18px;background:var(--panel);color:var(--text)}.settings-dialog[open]{display:grid}.settings-layout{display:grid;grid-template-columns:210px minmax(0,1fr);min-height:0}.settings-tabs{padding:20px 14px;border-right:1px solid var(--line);display:flex;flex-direction:column;gap:6px}.settings-tabs button{text-align:left;min-height:44px;border:0;border-radius:9px;padding:10px 14px;background:transparent;color:var(--muted);font:inherit;cursor:pointer}.settings-tabs button[aria-selected="true"]{background:rgba(99,146,255,.14);color:var(--accent)}.settings-content{padding:26px;overflow:auto;min-height:0}.settings-panel[hidden]{display:none!important}.setting-row{display:flex;align-items:flex-start;justify-content:space-between;gap:24px;padding:18px 0;border-bottom:1px solid var(--line-soft)}.setting-row p{margin:5px 0 0;color:var(--muted);font-size:12px}.setting-row select{min-height:40px;background:var(--bg);color:var(--text);border:1px solid var(--line);border-radius:8px;padding:6px 10px}
+.download-preview{margin-top:18px;padding:16px;border:1px solid var(--line);border-radius:12px;background:var(--bg)}.download-preview[hidden]{display:none}.download-item{padding:12px 0;border-bottom:1px solid var(--line-soft)}.download-item:last-child{border:0}.download-meta{display:block;color:var(--muted);font-size:12px;margin:5px 0}.download-progress{height:6px;background:#20283a;border-radius:6px;overflow:hidden;margin-top:8px}.download-progress>span{display:block;height:100%;background:var(--accent);width:0}
+.candidate-picker{grid-column:2;display:grid;grid-template-columns:minmax(180px,.8fr) minmax(0,1.2fr);gap:12px}.candidate-list{display:flex;flex-direction:column;gap:6px}.candidate-list button{text-align:left;min-height:44px;padding:10px;border:1px solid var(--line);border-radius:9px;background:transparent;color:var(--muted);cursor:pointer}.candidate-list button[aria-selected="true"]{border-color:var(--accent);color:var(--text);background:rgba(99,146,255,.1)}.candidate-detail{border:1px solid var(--line);border-radius:10px;padding:14px;min-width:0}.candidate-detail strong,.candidate-detail small{display:block;overflow-wrap:anywhere}.candidate-detail small{color:var(--muted);margin-top:8px;line-height:1.6}
+.favorites-dialog{display:none;flex-direction:column}.favorites-dialog[open]{display:flex}.favorites-head{flex-shrink:0}.favorites-list,.updates-content,.settings-content,.messages-scroll{scrollbar-width:thin;scrollbar-color:#2a3549 transparent;color-scheme:dark}.favorites-list::-webkit-scrollbar,.updates-content::-webkit-scrollbar,.settings-content::-webkit-scrollbar,.messages-scroll::-webkit-scrollbar{width:9px}.favorites-list::-webkit-scrollbar-thumb,.updates-content::-webkit-scrollbar-thumb,.settings-content::-webkit-scrollbar-thumb,.messages-scroll::-webkit-scrollbar-thumb{background:#2a3549;border-radius:9px}.favorites-list::-webkit-scrollbar-track,.updates-content::-webkit-scrollbar-track,.settings-content::-webkit-scrollbar-track,.messages-scroll::-webkit-scrollbar-track{background:transparent}
+@media(max-width:760px){.settings-layout{grid-template-columns:1fr}.settings-tabs{flex-direction:row;overflow:auto;border-right:0;border-bottom:1px solid var(--line)}.candidate-picker{grid-column:1;grid-template-columns:1fr}.message-row{grid-template-columns:auto minmax(0,1fr)}.message-row>.btn{grid-column:2}.toolbar-icon .tooltip{display:none}}
+
+
+[hidden]{display:none!important}
+.search-wrap>.btn{position:relative;flex:0 0 44px;width:44px;height:44px;min-width:44px;padding:0;display:inline-flex;align-items:center;justify-content:center;overflow:visible}
+.search-wrap>.btn>svg{width:18px;height:18px;stroke-width:1.8}
+.search-wrap>.btn>.tooltip{display:none;position:absolute;top:calc(100% + 10px);left:50%;transform:translateX(-50%);white-space:nowrap;background:var(--panel,#151d2d);color:var(--text);padding:7px 10px;border:1px solid var(--line);border-radius:7px;font-size:12px;z-index:80;pointer-events:none;box-shadow:0 6px 18px #0006}
+.search-wrap>.btn:hover>.tooltip,.search-wrap>.btn:focus-visible>.tooltip{display:block}
+#updatesCount,#favoritesCount{position:absolute;top:-7px;right:-7px;min-width:20px;height:20px;box-sizing:border-box;padding:0 5px;border-radius:12px;background:var(--accent);color:#fff;font-size:11px;font-weight:700;line-height:20px;text-align:center;box-shadow:0 3px 9px #0007;pointer-events:none}
+#updatesDesktop>.workspace-nav{grid-column:1;grid-row:1}#updatesDesktop>.workspace-main{grid-column:2;grid-row:1}
+@media(max-width:760px){#updatesDesktop>.workspace-main{grid-column:1;grid-row:2}}
+dialog:not([open]){display:none!important}
 </style>
 </head>
 <body>
+<div class="radar-atmosphere" aria-hidden="true"><svg viewBox="0 0 600 600" fill="none"><g opacity=".55" stroke="currentColor"><circle cx="300" cy="300" r="90"/><circle cx="300" cy="300" r="180"/><circle cx="300" cy="300" r="270"/><path d="M30 300h540M300 30v540" opacity=".35"/><path class="radar-sweep" d="M300 300L300 38A262 262 0 0 1 485 115Z" fill="currentColor" opacity=".15"/></g><g fill="currentColor"><circle class="radar-node" cx="418" cy="164" r="5"/><circle class="radar-node" cx="487" cy="353" r="4"/><circle class="radar-node" cx="226" cy="424" r="3"/></g></svg></div>
 
 <header class="topbar">
   <div class="topbar-in">
@@ -423,7 +540,12 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
         <input id="kw" type="text" placeholder="输入一个关键词，同时搜 GitHub 和 Gitee（也可粘贴 owner/repo 直达）" autocomplete="off" spellcheck="false">
       </div>
       <button class="btn btn-primary" id="go"><span>同搜两边</span></button>
-      <button class="btn" id="tokenBtn"><span>令牌设置</span></button>
+      <button class="btn" id="browserBtn" style="display:none" title="在浏览器中打开，单向带入客户端令牌" aria-label="在浏览器中打开网页版"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><circle cx="12" cy="12" r="9"/><ellipse cx="12" cy="12" rx="4" ry="9"/><path d="M3 12h18"/></svg><span>浏览器打开</span></button>
+      <button class="btn" id="nameSearchBtn" title="仅按名称搜索：清除语言、Star、更新时间等筛选"><span>按名称找</span></button>
+      <button class="btn toolbar-icon" id="settingsBtn" title="设置" aria-label="设置"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.9l.1.1-2.8 2.8-.1-.1a1.7 1.7 0 0 0-1.9-.3 1.7 1.7 0 0 0-1 1.6v.2h-4V21a1.7 1.7 0 0 0-1-1.6 1.7 1.7 0 0 0-1.9.3l-.1.1L4.2 17l.1-.1a1.7 1.7 0 0 0 .3-1.9A1.7 1.7 0 0 0 3 14H2.8v-4H3a1.7 1.7 0 0 0 1.6-1 1.7 1.7 0 0 0-.3-1.9L4.2 7 7 4.2l.1.1a1.7 1.7 0 0 0 1.9.3A1.7 1.7 0 0 0 10 3V2.8h4V3a1.7 1.7 0 0 0 1 1.6 1.7 1.7 0 0 0 1.9-.3l.1-.1L19.8 7l-.1.1a1.7 1.7 0 0 0-.3 1.9 1.7 1.7 0 0 0 1.6 1h.2v4H21a1.7 1.7 0 0 0-1.6 1Z"/></svg><span class="tooltip">设置</span></button>
+      <button class="btn" id="tokenBtn" hidden aria-hidden="true" tabindex="-1">令牌设置</button>
+      <button class="btn toolbar-icon" id="updatesBtn" title="消息" aria-label="消息" aria-haspopup="true"><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span id="updatesCount" hidden>0</span><span class="tooltip">消息</span></button>
+      <button class="btn" id="favoritesBtn" title="我的收藏" aria-label="我的收藏" aria-haspopup="dialog"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg><span class="tooltip">收藏</span><span id="favoritesCount" hidden>0</span></button>
       <button class="btn help-btn" id="helpBtn" data-tip="搜索规则与注意事项"><span>?</span></button>
     </div>
   </div>
@@ -501,33 +623,6 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
       <button class="btn" id="resetBtn"><span>重置条件</span></button>
     </div>
 
-    <div id="tokenPanel" style="display:none">
-      <div class="token-block">
-        <div class="field">
-          <label for="tokenGh">GitHub Token <span class="opt">（可选）</span></label>
-          <input id="tokenGh" type="password" placeholder="ghp_... 不填是匿名额度 60 次/小时" autocomplete="off" spellcheck="false">
-        </div>
-        <button class="btn" data-verify="github"><span>验证</span></button>
-      </div>
-      <div class="token-row" style="margin-bottom:14px">
-        <span class="verify-out" id="verifyGh">去 github.com/settings/tokens/new 生成，<b>不用勾任何权限</b></span>
-      </div>
-
-      <div class="token-block">
-        <div class="field">
-          <label for="tokenGt">Gitee 私人令牌 <span class="opt">（不填则跳过 Gitee）</span></label>
-          <input id="tokenGt" type="password" placeholder="在 gitee.com/personal_access_tokens 生成后粘贴" autocomplete="off" spellcheck="false">
-        </div>
-        <button class="btn" data-verify="gitee"><span>验证</span></button>
-      </div>
-      <div class="token-row" style="margin-bottom:6px">
-        <span class="verify-out" id="verifyGt">Gitee 搜索接口必须带令牌，勾选 <b>projects</b> 权限即可</span>
-      </div>
-
-      <div class="tip" style="margin-top:10px">
-        <span>两个令牌都只保存在你自己浏览器的 localStorage，不会上传到任何服务器。GitHub 令牌主刷额度，Gitee 令牌是搜索的硬性前提。</span>
-      </div>
-    </div>
 
     <div class="tip" id="giteeSkipTip" style="display:none;margin-top:12px">
       <span>没有配置 Gitee 令牌，本次只搜了 GitHub。Gitee 的搜索接口对匿名请求返回空结果，补一个令牌（右上角「令牌设置」）就能两边一起搜。</span>
@@ -551,6 +646,7 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
   <div id="results" class="results"></div>
 
   <div class="more-wrap" id="moreWrap" style="display:none">
+    <span id="moreStatus" role="status" aria-live="polite"></span>
     <button class="btn" id="moreBtn"><span>加载更多</span></button>
   </div>
 
@@ -561,6 +657,7 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
 
 <div class="scrim" id="scrim"></div>
 <aside class="drawer" id="drawer">
+  <div class="drawer-resize" id="drawerResize" role="separator" tabindex="0" aria-orientation="vertical" aria-label="调整详情栏宽度" aria-controls="drawer" title="拖动调整宽度；双击还原。左右键微调，Home 最窄，End 最宽"></div>
   <div class="drawer-head">
     <div class="dh-main">
       <div class="dh-name" id="dhName"></div>
@@ -577,6 +674,52 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
   <div class="drawer-scroll" id="dhBody"></div>
 </aside>
 
+<dialog id="updatesDialog" class="favorites-dialog updates-dialog" aria-labelledby="updatesTitle">
+  <header class="favorites-head"><div><h2 id="updatesTitle">应用更新</h2><p>只关注你确认关联的应用，不自动下载或安装。</p></div><button class="icon-btn" id="updatesClose" aria-label="关闭应用更新">×</button></header>
+  <div class="updates-content">
+    <div id="updatesWebOnly" hidden>本地应用关联与后台提醒仅在 Windows 桌面版可用，网页版仍可使用收藏。</div>
+    <div id="updatesDesktop">
+      <div class="updates-toolbar"><label class="check"><input type="checkbox" id="backgroundEnabled">关闭窗口后在托盘运行并提醒</label><button class="btn" id="checkUpdates">检查更新</button></div>
+      <p class="updates-hint">开启后每 6 小时检查正式发行版；不设置开机启动。系统通知受 Windows 通知设置影响。右键托盘图标可退出。</p>
+      <p id="updatesStatus" role="status" aria-live="polite"></p>
+      <section id="messagesPage" class="workspace-panel" aria-labelledby="messagesHeading"><h3 id="messagesHeading">消息</h3><div class="message-toolbar"><label>筛选 <select id="messageFilter"><option value="all">全部</option><option value="unread">未读</option></select></label><label class="check"><input id="selectMessages" type="checkbox">全选当前筛选结果</label><button type="button" class="btn" data-message-action="read">标为已读</button><button type="button" class="btn" data-message-action="unread">标为未读</button><button type="button" class="btn" data-message-action="delete">删除</button><button type="button" class="btn" id="downloadMessages" aria-describedby="downloadUnavailable">下载附件</button><span id="downloadUnavailable" class="updates-hint">先选择保存目录，再预览并确认附件；不会自动安装</span><span id="messageSelectionStatus" class="messages-live" role="status" aria-live="polite"></span></div><div id="messageRows" class="messages-scroll"></div><div id="downloadPreview" class="download-preview" hidden><h4>下载确认</h4><p id="downloadTarget" class="updates-hint"></p><div id="downloadItems"></div><p id="downloadErrors" role="status"></p><button type="button" class="btn btn-primary" id="startDownloads">确认下载</button></div></section>
+      <section aria-labelledby="noticesTitle"><h3 id="noticesTitle">更新提醒</h3><div id="updatesNotices"></div></section>
+      <section aria-labelledby="linksTitle"><h3 id="linksTitle">已关联的应用</h3><div id="linkedApps"></div></section>
+      <details id="associationPanel"><summary>关联本地应用</summary>
+        <p class="updates-hint">默认只读取本地安装登记并解析主页，不联网、不上传清单。便携版、部分商店应用可能不在列表中。</p>
+        <label class="updates-hint"><input type="checkbox" id="allowNameSearch"> 允许联网匹配：仅将未匹配应用的名称逐个发送到 GitHub / Gitee，查询结果在本次运行中缓存 24 小时。</label>
+        <div class="discovery-toolbar"><button class="btn" id="scanApps">扫描已安装应用</button><button class="btn" id="cancelDiscovery" hidden>取消发现</button><button class="btn primary" id="confirmDiscovery" disabled>确认所选关联</button></div>
+        <p class="updates-hint">候选不是官方认证；来源已核对不代表二进制签名已验证。高置信度预选不保存关联，确认前不检查发行版。取消后保留已得结果。</p>
+        <p id="discoveryProgress" role="status" aria-live="polite"></p>
+        <div id="discoveryErrors" role="status" aria-live="polite"></div>
+        <div id="discoveryCandidates"></div>
+        <details id="discoveryUnmatched"><summary>未匹配 · 手工关联 <span id="discoveryUnmatchedCount">0</span></summary><p class="updates-hint">没有候选或请求失败不代表非开源。可填写仓库地址与版本后手工确认。</p><div id="discoveryManual"></div></details>
+      </details>
+    </div>
+  </div>
+</dialog>
+<div id="notificationPreview" hidden aria-label="最近消息"><div class="preview-head"><strong>最近消息</strong><button type="button" class="btn" id="openAllMessages">查看更多</button></div><div id="notificationPreviewRows"></div></div>
+<dialog id="settingsDialog" class="settings-dialog" aria-labelledby="settingsTitle">
+  <header class="favorites-head"><div><h2 id="settingsTitle">设置</h2><p>设置立即保存到本机，令牌仍由加密存储管理。</p></div><button type="button" class="icon-btn" id="settingsClose" aria-label="关闭设置">×</button></header>
+  <div class="settings-layout">
+    <div class="settings-tabs" role="tablist" aria-orientation="vertical">
+      <button type="button" role="tab" id="settingsTabGeneral" aria-controls="settingsGeneral" aria-selected="true">常规</button>
+      <button type="button" role="tab" id="settingsTabNotifications" aria-controls="settingsNotifications" aria-selected="false" tabindex="-1">通知</button>
+      <button type="button" role="tab" id="settingsTabPlatforms" aria-controls="settingsPlatforms" aria-selected="false" tabindex="-1">平台与令牌</button>
+      <button type="button" role="tab" id="settingsTabDownloads" aria-controls="settingsDownloads" aria-selected="false" tabindex="-1">下载</button>
+    </div>
+    <div class="settings-content">
+      <section id="settingsGeneral" class="settings-panel" role="tabpanel" aria-labelledby="settingsTabGeneral"><h3>常规</h3><div class="setting-row"><div><strong>后台驻留</strong><p>关闭主窗口后保留托盘并检查发行版。</p></div><input type="checkbox" id="settingsBackgroundEnabled"></div><div class="setting-row"><div><strong>背景动画</strong><p>关闭后保留静态雷达背景；减少动态效果系统设置始终优先。</p></div><input type="checkbox" id="backgroundMotion"></div></section>
+      <section id="settingsNotifications" class="settings-panel" role="tabpanel" aria-labelledby="settingsTabNotifications" hidden><h3>通知</h3><div class="setting-row"><div><strong>任务栏提醒</strong><p>发现消息时请求系统注意，不抢夺焦点。</p></div><input type="checkbox" id="flashOnMessage"></div><div class="setting-row"><div><strong>未读角标</strong><p>只控制显示，不改变消息的已读状态。</p></div><input type="checkbox" id="badgeOnMessage"></div></section>
+      <section id="settingsPlatforms" class="settings-panel" role="tabpanel" aria-labelledby="settingsTabPlatforms" hidden><h3>平台与令牌</h3><p class="updates-hint">GitHub 与 Gitee 令牌沿用现有加密存储和验证流程，不会回显已保存的秘密。</p><button type="button" class="btn" id="openTokenSettings">管理令牌</button><div id="settingsTokenHost"></div></section>
+      <section id="settingsDownloads" class="settings-panel" role="tabpanel" aria-labelledby="settingsTabDownloads" hidden><h3>下载</h3><div class="setting-row"><div><strong>保存目录</strong><p id="downloadDirectory">由桌面端原生选择器管理，网页不能提交任意路径。</p></div><button type="button" class="btn" id="chooseDownloadDirectory">选择目录</button></div><div class="setting-row"><div><strong>包类型偏好</strong><p>安装版与便携版同等适合时按此处理。</p></div><select id="packagePreference"><option value="ask">每次询问</option><option value="installer">优先安装版</option><option value="portable">优先便携版</option></select></div></section>
+    </div>
+  </div>
+</dialog>
+<dialog id="favoritesDialog" class="favorites-dialog" aria-labelledby="favoritesTitle">
+  <header class="favorites-head"><div><h2 id="favoritesTitle">我的收藏</h2><p>保存在此设备，不会修改仓库的 Star。</p></div><button class="icon-btn" id="favoritesClose" aria-label="关闭收藏">×</button></header>
+  <div id="favoritesList" class="favorites-list"></div>
+</dialog>
 <div class="help-scrim" id="helpScrim"></div>
 <div class="help-modal" id="helpModal" role="dialog" aria-label="使用说明">
   <div class="help-head">
@@ -668,8 +811,125 @@ button,input,select{font-family:inherit;font-size:inherit;color:inherit}
   </svg>
 </button>
 
+<dialog id="tokenDialog" class="token-dialog" aria-labelledby="tokenTitle" aria-describedby="tokenSubtitle">
+  <header class="token-dialog-head"><div><h2 id="tokenTitle">令牌设置</h2><p id="tokenSubtitle">分别管理 GitHub 与 Gitee 的访问凭据</p></div><button type="button" class="icon-btn" id="closeTokens" aria-label="关闭令牌设置">×</button></header>
+    <div id="tokenPanel">
+      <div class="token-block">
+        <div class="field">
+          <label for="tokenGh">GitHub Token <span class="opt">（可选）</span></label>
+          <div class="token-controls"><input id="tokenGh" type="password" placeholder="ghp_... 不填是匿名额度 60 次/小时" autocomplete="off" spellcheck="false"><div class="token-actions" id="tokenActionsGh"><button type="button" class="btn" data-verify="github">验证</button></div></div>
+        </div>
+      </div>
+      <div class="token-row" style="margin-bottom:14px">
+        <span class="verify-out" role="status" aria-live="polite" id="verifyGh">去 github.com/settings/tokens/new 生成，<b>不用勾任何权限</b></span>
+      </div>
+
+      <div class="token-block">
+        <div class="field">
+          <label for="tokenGt">Gitee 私人令牌 <span class="opt">（不填则跳过 Gitee）</span></label>
+          <div class="token-controls"><input id="tokenGt" type="password" placeholder="在 gitee.com/personal_access_tokens 生成后粘贴" autocomplete="off" spellcheck="false"><div class="token-actions" id="tokenActionsGt"><button type="button" class="btn" data-verify="gitee">验证</button></div></div>
+        </div>
+      </div>
+      <div class="token-row" style="margin-bottom:6px">
+        <span class="verify-out" role="status" aria-live="polite" id="verifyGt">Gitee 搜索接口必须带令牌，勾选 <b>projects</b> 权限即可</span>
+      </div>
+
+      <div class="tip" style="margin-top:10px">
+        <span id="tokenStorageNotice">网页版令牌保存在当前浏览器的 localStorage；请求时仅发送给对应平台用于认证。GitHub 令牌提高额度，Gitee 搜索需要令牌。</span>
+      </div>
+    </div>
+<footer class="token-dialog-foot"><button type="button" class="btn" id="doneTokens">完成</button></footer>
+</dialog>
+<script>
+/* Bundled marked 18.0.12; MIT license: web/vendor/marked-LICENSE.md */
+/**
+ * marked v18.0.12 - a markdown parser
+ * Copyright (c) 2018-2026, MarkedJS. (MIT License)
+ * Copyright (c) 2011-2018, Christopher Jeffrey. (MIT License)
+ * https://github.com/markedjs/marked
+ */
+
+/**
+ * DO NOT EDIT THIS FILE
+ * The code in this file is generated from files in ./src/
+ */
+(function(g,f){if(typeof exports=="object"&&typeof module<"u"){module.exports=f()}else if("function"==typeof define && define.amd){define("marked",f)}else {g["marked"]=f()}}(typeof globalThis < "u" ? globalThis : typeof self < "u" ? self : this,function(){var exports={};var __exports=exports;var module={exports};
+"use strict";var j=Object.defineProperty;var we=Object.getOwnPropertyDescriptor;var ye=Object.getOwnPropertyNames;var Pe=Object.prototype.hasOwnProperty;var Se=(l,e)=>{for(var t in e)j(l,t,{get:e[t],enumerable:!0})},_e=(l,e,t,n)=>{if(e&&typeof e=="object"||typeof e=="function")for(let s of ye(e))!Pe.call(l,s)&&s!==t&&j(l,s,{get:()=>e[s],enumerable:!(n=we(e,s))||n.enumerable});return l};var $e=l=>_e(j({},"__esModule",{value:!0}),l);var zt={};Se(zt,{Hooks:()=>P,Lexer:()=>x,Marked:()=>D,Parser:()=>b,Renderer:()=>y,TextRenderer:()=>_,Tokenizer:()=>w,defaults:()=>R,getDefaults:()=>E,lexer:()=>Lt,marked:()=>g,options:()=>wt,parse:()=>_t,parseInline:()=>St,parser:()=>$t,setOptions:()=>yt,use:()=>Re,walkTokens:()=>Pt});module.exports=$e(zt);function E(){return{async:!1,breaks:!1,extensions:null,gfm:!0,hooks:null,pedantic:!1,renderer:null,silent:!1,tokenizer:null,walkTokens:null}}var R=E();function F(l){R=l}var M={exec:()=>null};function I(l){let e=[];return t=>{let n=Math.max(0,Math.min(3,t-1)),s=e[n];return s||(s=l(n),e[n]=s),s}}function k(l,e=""){let t=typeof l=="string"?l:l.source,n={replace:(s,r)=>{let o=typeof r=="string"?r:r.source;return o=o.replace(m.caret,"$1"),t=t.replace(s,o),n},getRegex:()=>new RegExp(t,e)};return n}var Le=((l="")=>{try{return!!new RegExp("(?<=1)(?<!1)"+l)}catch{return!1}})(),m={codeRemoveIndent:/^(?: {1,4}| {0,3}\t)/gm,outputLinkReplace:/\\([\[\]])/g,indentCodeCompensation:/^(\s+)(?:```)/,beginningSpace:/^\s+/,endingHash:/#$/,startingSpaceChar:/^ /,endingSpaceChar:/ $/,endingSpaceTabChar:/[ \t]$/,nonSpaceChar:/[^ ]/,newLineCharGlobal:/\n/g,tabCharGlobal:/\t/g,multipleSpaceGlobal:/\s+/g,blankLine:/^[ \t]*$/,doubleBlankLine:/\n[ \t]*\n[ \t]*$/,blockquoteStart:/^ {0,3}>/,blockquoteSetextReplace:/\n {0,3}((?:=+|-+) *)(?=\n|$)/g,blockquoteSetextReplace2:/^ {0,3}>[ \t]?/gm,listReplaceNesting:/^ {1,4}(?=( {4})*[^ ])/g,listIsTask:/^\[[ xX]\] +\S/,listReplaceTask:/^\[[ xX]\] +/,listTaskCheckbox:/\[[ xX]\]/,anyLine:/\n.*\n/,hrefBrackets:/^<(.*)>$/,tableDelimiter:/[:|]/,tableAlignChars:/^\||\| *$/g,tableRowBlankLine:/\n[ \t]*$/,tableAlignRight:/^ *-+: *$/,tableAlignCenter:/^ *:-+: *$/,tableAlignLeft:/^ *:-+ *$/,startATag:/^<a /i,endATag:/^<\/a>/i,startPreScriptTag:/^<(pre|code|kbd|script)(\s|>)/i,endPreScriptTag:/^<\/(pre|code|kbd|script)(\s|>)/i,startAngleBracket:/^</,endAngleBracket:/>$/,pedanticHrefTitle:/^([^'"]*[^\s])\s+(['"])(.*)\2/,unicodeAlphaNumeric:/[\p{L}\p{N}]/u,escapeTest:/[&<>"']/,escapeReplace:/[&<>"']/g,escapeTestNoEncode:/[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/,escapeReplaceNoEncode:/[<>"']|&(?!(#\d{1,7}|#[Xx][a-fA-F0-9]{1,6}|\w+);)/g,caret:/(^|[^\[])\^/g,percentDecode:/%25/g,findPipe:/\|/g,splitPipe:/ \|/,slashPipe:/\\\|/g,carriageReturn:/\r\n|\r/g,spaceLine:/^ +$/gm,notSpaceStart:/^\S*/,endingNewline:/\n$/,listItemRegex:l=>new RegExp(`^( {0,3}${l})((?:[	 ][^\\n]*)?(?:\\n|$))`),nextBulletRegex:I(l=>new RegExp(`^ {0,${l}}(?:[*+-]|\\d{1,9}[.)])((?:[ 	][^\\n]*)?(?:\\n|$))`)),hrRegex:I(l=>new RegExp(`^ {0,${l}}((?:- *){3,}|(?:_ *){3,}|(?:\\* *){3,})(?:\\n+|$)`)),fencesBeginRegex:I(l=>new RegExp(`^ {0,${l}}(?:\`\`\`|~~~)`)),headingBeginRegex:I(l=>new RegExp(`^ {0,${l}}#`)),htmlBeginRegex:I(l=>new RegExp(`^ {0,${l}}<(?:[a-z].*>|!--)`,"i")),blockquoteBeginRegex:I(l=>new RegExp(`^ {0,${l}}>`))},ze=/^(?:[ \t]*(?:\n|$))+/,Ee=/^((?: {4}| {0,3}\t)[^\n]+(?:\n(?:[ \t]*(?:\n|$))*)?)+/,Me=/^ {0,3}(`{3,}(?=[^`\n]*(?:\n|$))|~{3,})([^\n]*)(?:\n|$)(?:|([\s\S]*?)(?:\n|$))(?: {0,3}\1[~`]* *(?=\n|$)|$)/,v=/^ {0,3}((?:-[\t ]*){3,}|(?:_[ \t]*){3,}|(?:\*[ \t]*){3,})(?:\n+|$)/,Ae=/^ {0,3}(#{1,6})(?=\s|$)(.*)(?:\n+|$)/,K=/ {0,3}(?:[*+-]|\d{1,9}[.)])/,ae=/^(?!bull |blockCode|fences|blockquote|heading|html|table)((?:.|\n(?!\s*?\n|bull |blockCode|fences|blockquote|heading|html|table))+?)\n {0,3}(=+|-+) *(?:\n+|$)/,le=k(ae).replace(/bull/g,K).replace(/blockCode/g,/(?: {4}| {0,3}\t)/).replace(/fences/g,/ {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g,/ {0,3}>/).replace(/heading/g,/ {0,3}#{1,6}(?:\s|$)/).replace(/html/g,/ {0,3}<[^\n>]+>\n/).replace(/\|table/g,"").getRegex(),Ie=k(ae).replace(/bull/g,K).replace(/blockCode/g,/(?: {4}| {0,3}\t)/).replace(/fences/g,/ {0,3}(?:`{3,}|~{3,})/).replace(/blockquote/g,/ {0,3}>/).replace(/heading/g,/ {0,3}#{1,6}(?:\s|$)/).replace(/html/g,/ {0,3}<[^\n>]+>\n/).replace(/table/g,/ {0,3}\|?(?:[:\- ]*\|)+[\:\- ]*\n/).getRegex(),W=/^([^\n]+(?:\n(?!hr|heading|lheading|blockquote|fences|list|html|table|[ \t]+\n)[^\n]+)*)/,Ce=/^[^\n]+/,X=/(?!\s*\])(?:\\[\s\S]|[^\[\]\\])+/,Be=k(/^ {0,3}\[(label)\]: *(?:\n[ \t]*)?([^<\s][^\s]*|<.*?>)(?:(?: +(?:\n[ \t]*)?| *\n[ \t]*)(title))? *(?:\n+|$)/).replace("label",X).replace("title",/(?:"(?:\\"?|[^"\\])*"|'[^'\n]*(?:\n[^'\n]+)*\n?'|\([^()]*\))/).getRegex(),De=k(/^(bull)([ \t][^\n]*?)?(?:\n|$)/).replace(/bull/g,K).getRegex(),Q="address|article|aside|base|basefont|blockquote|body|caption|center|col|colgroup|dd|details|dialog|dir|div|dl|dt|fieldset|figcaption|figure|footer|form|frame|frameset|h[1-6]|head|header|hr|html|iframe|legend|li|link|main|menu|menuitem|meta|nav|noframes|ol|optgroup|option|p|param|search|section|summary|table|tbody|td|tfoot|th|thead|title|tr|track|ul",J=/<!--(?:-?>|[\s\S]*?(?:-->|$))/,qe=k("^ {0,3}(?:<(script|pre|style|textarea)[\\s>][\\s\\S]*?(?:</\\1>[^\\n]*\\n*|$)|comment[^\\n]*(\\n+|$)|<\\?[\\s\\S]*?(?:\\?>[^\\n]*\\n*|$)|<![A-Z][\\s\\S]*?(?:>[^\\n]*\\n*|$)|<!\\[CDATA\\[[\\s\\S]*?(?:\\]\\]>[^\\n]*\\n*|$)|</?(tag)(?: +|\\n|/?>)[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$)|<(?!script|pre|style|textarea)([a-z][a-z0-9-]*)(?:attribute)*? */?>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$)|</(?!script|pre|style|textarea)[a-z][a-z0-9-]*\\s*>(?=[ \\t]*(?:\\n|$))[\\s\\S]*?(?:(?:\\n[ 	]*)+\\n|$))","i").replace("comment",J).replace("tag",Q).replace("attribute",/ +[a-zA-Z:_][\w.:-]*(?: *= *"[^"\n]*"| *= *'[^'\n]*'| *= *[^\s"'=<>`]+)?/).getRegex(),ue=l=>k(W).replace("hr",v).replace("heading"," {0,3}#{1,6}(?:\\s|$)").replace("|lheading","").replace("|table","").replace("blockquote"," {0,3}>").replace("fences"," {0,3}(?:`{3,}(?=[^`\\n]*(?:\\n|$))|~~~)[^\\n]*(?:\\n|$)").replace("list",l).replace("html","</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag",Q).getRegex(),ve=ue(/ {0,3}(?:[*+-]|1[.)])[ \t]+[^ \t\n]/),He=ue(/ {0,3}(?:[*+-]|\d{1,9}[.)])(?:[ \t]|\n|$)/),Ze=k(/^( {0,3}> ?(paragraph|[^\n]*)(?:\n|$))+/).replace("paragraph",He).getRegex(),V={blockquote:Ze,code:Ee,def:Be,fences:Me,heading:Ae,hr:v,html:qe,lheading:le,list:De,newline:ze,paragraph:ve,table:M,text:Ce},ie=k("^ *([^\\n ].*)\\n {0,3}((?:\\| *)?:?-+:? *(?:\\| *:?-+:? *)*(?:\\| *)?)(?:\\n((?:(?! *\\n|hr|heading|blockquote|code|fences|list|html).*(?:\\n|$))*)\\n*|$)").replace("hr",v).replace("heading"," {0,3}#{1,6}(?:\\s|$)").replace("blockquote"," {0,3}>").replace("code","(?: {4}| {0,3}	)[^\\n]").replace("fences"," {0,3}(?:`{3,}(?=[^`\\n]*(?:\\n|$))|~~~)[^\\n]*(?:\\n|$)").replace("list"," {0,3}(?:[*+-]|1[.)])[ \\t]").replace("html","</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag",Q).getRegex(),Ge={...V,lheading:Ie,table:ie,paragraph:k(W).replace("hr",v).replace("heading"," {0,3}#{1,6}(?:\\s|$)").replace("|lheading","").replace("table",ie).replace("blockquote"," {0,3}>").replace("fences"," {0,3}(?:`{3,}(?=[^`\\n]*(?:\\n|$))|~~~)[^\\n]*(?:\\n|$)").replace("list"," {0,3}(?:[*+-]|1[.)])[ \\t]+[^ \\t\\n]").replace("html","</?(?:tag)(?: +|\\n|/?>)|<(?:script|pre|style|textarea|!--)").replace("tag",Q).getRegex()},Qe={...V,html:k(`^ *(?:comment *(?:\\n|\\s*$)|<(tag)[\\s\\S]+?</\\1> *(?:\\n{2,}|\\s*$)|<tag(?:"[^"]*"|'[^']*'|\\s[^'"/>\\s]*)*?/?> *(?:\\n{2,}|\\s*$))`).replace("comment",J).replace(/tag/g,"(?!(?:a|em|strong|small|s|cite|q|dfn|abbr|data|time|code|var|samp|kbd|sub|sup|i|b|u|mark|ruby|rt|rp|bdi|bdo|span|br|wbr|ins|del|img)\\b)\\w+(?!:|[^\\w\\s@]*@)\\b").getRegex(),def:/^ *\[([^\]]+)\]: *<?([^\s>]+)>?(?: +(["(][^\n]+[")]))? *(?:\n+|$)/,heading:/^(#{1,6})(.*)(?:\n+|$)/,fences:M,lheading:/^(.+?)\n {0,3}(=+|-+) *(?:\n+|$)/,paragraph:k(W).replace("hr",v).replace("heading",` *#{1,6} *[^
+]`).replace("lheading",le).replace("|table","").replace("blockquote"," {0,3}>").replace("|fences","").replace("|list","").replace("|html","").replace("|tag","").getRegex()},Ne=/^\\([!"#$%&'()*+,\-./:;<=>?@\[\]\\^_`{|}~])/,je=/^(`+)([^`]|[^`][\s\S]*?[^`])\1(?!`)/,pe=/^( {2,}|\\)\n(?!\s*$)/,Fe=/^(`+|[^`])(?:(?= {2,}\n)|[\s\S]*?(?:(?=[\\<!\[`*_]|\b_|$)|[^ ](?= {2,}\n)))/,$=/[\p{P}\p{S}]/u,C=/[\s\p{P}\p{S}]/u,H=/[^\s\p{P}\p{S}]/u,Ue=k(/^((?![*_])punctSpace)/,"u").replace(/punctSpace/g,C).getRegex(),Ke=/[\p{Pi}\p{Ps}"']/u,ce=/(?!~)[\p{P}\p{S}]/u,We=/(?!~)[\s\p{P}\p{S}]/u,Xe=/(?:[^\s\p{P}\p{S}]|~)/u,Je=k(/link|precode-code|html/,"g").replace("link",/\[(?:[^\[\]`]|(?<a>`+)[^`]+\k<a>(?!`))*?\]\((?:\\[\s\S]|[^\\\(\)]|\((?:\\[\s\S]|[^\\\(\)])*\))*\)/).replace("precode-",Le?"(?<!`)()":"(^^|[^`])").replace("code",/(?<b>`+)[^`]+\k<b>(?!`)/).replace("html",/<(?! )[^<>]*?>/).getRegex(),he=/^(?:\*+(?:((?!\*)punct)|([^\s*]))?)|^_+(?:((?!_)punct)|([^\s_]))?/,Ve=k(he,"u").replace(/punct/g,$).getRegex(),Ye=k(he,"u").replace(/punct/g,ce).getRegex(),et=/^(?:\*+(?:((?!\*)(?!openQuote)punct)|([^\s*]))?)|^_+(?:((?!_)(?!openQuote)punct)|([^\s_]))?/,tt=k(et,"u").replace(/openQuote/g,Ke).replace(/punct/g,$).getRegex(),ke="^[^_*]*?__[^_*]*?\\*[^_*]*?(?=__)|[^*]+(?=[^*])|(?!\\*)punct(\\*+)(?=[\\s]|$)|notPunctSpace(\\*+)(?!\\*)(?=punctSpace|$)|(?!\\*)punctSpace(\\*+)(?=notPunctSpace)|[\\s](\\*+)(?!\\*)(?=punct)|(?!\\*)punct(\\*+)(?!\\*)(?=punct)|notPunctSpace(\\*+)(?=notPunctSpace)",nt=k(ke,"gu").replace(/notPunctSpace/g,H).replace(/punctSpace/g,C).replace(/punct/g,$).getRegex(),rt=k(ke,"gu").replace(/notPunctSpace/g,Xe).replace(/punctSpace/g,We).replace(/punct/g,ce).getRegex(),st="^[^_*]*?__[^_*]*?\\*[^_*]*?(?=__)|[^*]+(?=[^*])|(?!\\*)punct(\\*+)(?=[\\s]|$)|notPunctSpace(\\*+)(?!\\*)(?=punctSpace|$)|(?!\\*)[\\s](\\*+)(?=notPunctSpace)|[\\s](\\*+)(?!\\*)(?=punct)|(?!\\*)punct(\\*+)(?!\\*)(?=punct)|(?:(?!\\*)punct|notPunctSpace)(\\*+)(?!\\*)(?=notPunctSpace)",it=k(st,"gu").replace(/notPunctSpace/g,H).replace(/punctSpace/g,C).replace(/punct/g,$).getRegex(),ot=k("^[^_*]*?\\*\\*[^_*]*?_[^_*]*?(?=\\*\\*)|[^_]+(?=[^_])|(?!_)punct(_+)(?=[\\s]|$)|notPunctSpace(_+)(?!_)(?=punctSpace|$)|(?!_)punctSpace(_+)(?=notPunctSpace)|[\\s](_+)(?!_)(?=punct)|(?!_)punct(_+)(?!_)(?=punct)","gu").replace(/notPunctSpace/g,H).replace(/punctSpace/g,C).replace(/punct/g,$).getRegex(),at="^[^_*]*?\\*\\*[^_*]*?_[^_*]*?(?=\\*\\*)|[^_]+(?=[^_])|(?!_)punct(_+)(?=[\\s]|$)|notPunctSpace(_+)(?!_)(?=punctSpace|$)|(?!_)[\\s](_+)(?=notPunctSpace)|[\\s](_+)(?!_)(?=punct)|(?!_)punct(_+)(?!_)(?=punct)|(?:(?!_)punct|notPunctSpace)(_+)(?!_)(?=notPunctSpace)",lt=k(at,"gu").replace(/notPunctSpace/g,H).replace(/punctSpace/g,C).replace(/punct/g,$).getRegex(),ut=k(/^~~?(?:((?!~)punct)|[^\s~])/,"u").replace(/punct/g,$).getRegex(),pt="^[^~]+(?=[^~])|(?!~)punct(~~?)(?=[\\s]|$)|notPunctSpace(~~?)(?!~)(?=punctSpace|$)|(?!~)punctSpace(~~?)(?=notPunctSpace)|[\\s](~~?)(?!~)(?=punct)|(?!~)punct(~~?)(?!~)(?=punct)|notPunctSpace(~~?)(?=notPunctSpace)",ct=k(pt,"gu").replace(/notPunctSpace/g,H).replace(/punctSpace/g,C).replace(/punct/g,$).getRegex(),ht=k(/\\(punct)/,"gu").replace(/punct/g,$).getRegex(),kt=k(/^<(scheme:[^\s\x00-\x1f<>]*|email)>/).replace("scheme",/[a-zA-Z][a-zA-Z0-9+.-]{1,31}/).replace("email",/[a-zA-Z0-9.!#$%&'*+/=?^_`{|}~-]+(@)[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?(?:\.[a-zA-Z0-9](?:[a-zA-Z0-9-]{0,61}[a-zA-Z0-9])?)+(?![-_])/).getRegex(),dt=k(J).replace("(?:-->|$)","-->").getRegex(),gt=k("^comment|^</[a-zA-Z][a-zA-Z0-9-]*\\s*>|^<[a-zA-Z][a-zA-Z0-9-]*(?:attribute)*?\\s*/?>|^<\\?[\\s\\S]*?\\?>|^<![a-zA-Z]+\\s[\\s\\S]*?>|^<!\\[CDATA\\[[\\s\\S]*?\\]\\]>").replace("comment",dt).replace("attribute",/\s+[a-zA-Z:_][\w.:-]*(?:\s*=\s*"[^"]*"|\s*=\s*'[^']*'|\s*=\s*[^\s"'=<>`]+)?/).getRegex(),ft=/\[(?:\\[\s\S]|[^\[\]\\])*\]/,G=k(/(?:\[(?:brackets|\\[\s\S]|[^\[\]\\])*\]|\\[\s\S]|`+(?!`)[^`]*?`+(?!`)|``+(?=\])|[^\[\]\\`])*?/).replace("brackets",ft).getRegex(),mt=k(/^!?\[(label)\]\(\s*(href)(?:(?:[ \t]+(?:\n[ \t]*)?|\n[ \t]*)(title))?\s*\)/).replace("label",G).replace("href",/<(?:\\.|[^\n<>\\])+>|[^ \t\n\x00-\x1f]+|(?=\))/).replace("title",/"(?:\\"?|[^"\\])*"|'(?:\\'?|[^'\\])*'|\((?:\\\)?|[^)\\])*\)/).getRegex(),de=k(/^!?\[(label)\]\[(ref)\]/).replace("label",G).replace("ref",X).getRegex(),ge=k(/^!?\[(ref)\](?:\[\])?/).replace("ref",X).getRegex(),xt=k("reflink|nolink(?!\\()","g").replace("reflink",de).replace("nolink",ge).getRegex(),oe=/[hH][tT][tT][pP][sS]?|[fF][tT][pP]/,Y={_backpedal:M,anyPunctuation:ht,autolink:kt,blockSkip:Je,br:pe,code:je,del:M,delLDelim:M,delRDelim:M,emStrongLDelim:Ve,emStrongRDelimAst:nt,emStrongRDelimUnd:ot,escape:Ne,link:mt,nolink:ge,punctuation:Ue,reflink:de,reflinkSearch:xt,tag:gt,text:Fe,url:M},bt={...Y,emStrongLDelim:tt,emStrongRDelimAst:it,emStrongRDelimUnd:lt,link:k(/^!?\[(label)\]\((.*?)\)/).replace("label",G).getRegex(),reflink:k(/^!?\[(label)\]\s*\[([^\]]*)\]/).replace("label",G).getRegex()},U={...Y,emStrongRDelimAst:rt,emStrongLDelim:Ye,delLDelim:ut,delRDelim:ct,url:k(/^((?:protocol):\/\/|www\.)(?:[a-zA-Z0-9\-]+\.?)+[^\s<]*|^email/).replace("protocol",oe).replace("email",/[A-Za-z0-9._+-]+(@)[a-zA-Z0-9-_]+(?:\.[a-zA-Z0-9-_]*[a-zA-Z0-9])+(?![\w-])/).getRegex(),_backpedal:/(?:[^?!.,:;*_'"~()&]+|\([^)]*\)|&(?![a-zA-Z0-9]+;$)|[?!.,:;*_'"~)]+(?!$))+/,del:/^(~~?)(?=[^\s~])((?:\\[\s\S]|[^\\])*?(?:\\[\s\S]|[^\s~\\]))\1(?=[^~]|$)/,text:k(/^(`+|~+|[^`~])(?:(?=[`~])|(?= {2,}\n)|(?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)|[\s\S]*?(?:(?=[\\<!\[`*~_]|\b_|protocol:\/\/|www\.|$)|[^ ](?= {2,}\n)|[^a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-](?=[a-zA-Z0-9.!#$%&'*+\/=?_`{\|}~-]+@)))/).replace("protocol",oe).getRegex()},Rt={...U,br:k(pe).replace("{2,}","*").getRegex(),text:k(U.text).replace("\\b_","\\b_| {2,}\\n").replace(/\{2,\}/g,"*").getRegex()},Z={normal:V,gfm:Ge,pedantic:Qe},B={normal:Y,gfm:U,breaks:Rt,pedantic:bt};var Tt={"&":"&amp;","<":"&lt;",">":"&gt;",'"':"&quot;","'":"&#39;"},fe=l=>Tt[l];function T(l,e){if(e){if(m.escapeTest.test(l))return l.replace(m.escapeReplace,fe)}else if(m.escapeTestNoEncode.test(l))return l.replace(m.escapeReplaceNoEncode,fe);return l}function ee(l){try{l=encodeURI(l).replace(m.percentDecode,"%")}catch{return null}return l}function te(l,e){let t=l.replace(m.findPipe,(r,o,i)=>{let u=!1,a=o;for(;--a>=0&&i[a]==="\\";)u=!u;return u?"|":" |"}),n=t.split(m.splitPipe),s=0;if(n[0].trim()||n.shift(),n.length>0&&!n.at(-1)?.trim()&&n.pop(),e)if(n.length>e)n.splice(e);else for(;n.length<e;)n.push("");for(;s<n.length;s++)n[s]=n[s].trim().replace(m.slashPipe,"|");return n}function L(l,e,t){let n=l.length;if(n===0)return"";let s=0;for(;s<n;){let r=l.charAt(n-s-1);if(r===e&&!t)s++;else if(r!==e&&t)s++;else break}return l.slice(0,n-s)}function ne(l){let e=l.split(`
+`),t=e.length-1;for(;t>=0&&m.blankLine.test(e[t]);)t--;return e.length-t<=2?l:e.slice(0,t+1).join(`
+`)}function me(l,e){if(l.indexOf(e[1])===-1)return-1;let t=0;for(let n=0;n<l.length;n++)if(l[n]==="\\")n++;else if(l[n]===e[0])t++;else if(l[n]===e[1]&&(t--,t<0))return n;return t>0?-2:-1}function xe(l,e=0){let t=e,n="";for(let s of l)if(s==="	"){let r=4-t%4;n+=" ".repeat(r),t+=r}else n+=s,t++;return n}function be(l,e,t,n,s){let r=e.href,o=e.title||null,i=l[1].replace(s.other.outputLinkReplace,"$1"),u=l[0].charAt(0)==="!";n.state.inLink=!0;let a=n.state.linkEmitted,p=n.state.inRawBlock;n.state.linkEmitted=!1;let c=n.inlineTokens(i),h=n.state.linkEmitted;if(n.state.linkEmitted=a,n.state.inLink=!1,!u){if(h){n.state.inRawBlock=p;return}n.state.linkEmitted=!0}return{type:u?"image":"link",raw:t,href:r,title:o,text:i,tokens:c}}function Ot(l,e,t){let n=l.match(t.other.indentCodeCompensation);if(n===null)return e;let s=n[1];return e.split(`
+`).map(r=>{let o=r.match(t.other.beginningSpace);if(o===null)return r;let[i]=o;return r.slice(Math.min(i.length,s.length))}).join(`
+`)}var w=class{options;rules;lexer;constructor(e){this.options=e||R}space(e){let t=this.rules.block.newline.exec(e);if(t&&t[0].length>0)return{type:"space",raw:t[0]}}code(e){let t=this.rules.block.code.exec(e);if(t){let n=this.options.pedantic?t[0]:ne(t[0]),s=n.replace(this.rules.other.codeRemoveIndent,"");return{type:"code",raw:n,codeBlockStyle:"indented",text:s}}}fences(e){let t=this.rules.block.fences.exec(e);if(t){let n=t[0],s=Ot(n,t[3]||"",this.rules);return{type:"code",raw:n,lang:t[2]?t[2].trim().replace(this.rules.inline.anyPunctuation,"$1"):t[2],text:s}}}heading(e){let t=this.rules.block.heading.exec(e);if(t){let n=t[2].trim();if(this.rules.other.endingHash.test(n)){let s=L(n,"#");(this.options.pedantic||!s||this.rules.other.endingSpaceTabChar.test(s))&&(n=s.trim())}return{type:"heading",raw:L(t[0],`
+`),depth:t[1].length,text:n,tokens:this.lexer.inline(n)}}}hr(e){let t=this.rules.block.hr.exec(e);if(t)return{type:"hr",raw:L(t[0],`
+`)}}blockquote(e){let t=this.rules.block.blockquote.exec(e);if(t){let n=L(t[0],`
+`).split(`
+`),s="",r="",o=[];for(;n.length>0;){let i=!1,u=[],a;for(a=0;a<n.length;a++)if(this.rules.other.blockquoteStart.test(n[a]))u.push(n[a]),i=!0;else if(!i)u.push(n[a]);else break;n=n.slice(a);let p=u.join(`
+`),c=p.replace(this.rules.other.blockquoteSetextReplace,`
+    $1`).replace(this.rules.other.blockquoteSetextReplace2,"");s=s?`${s}
+${p}`:p,r=r?`${r}
+${c}`:c;let h=this.lexer.state.top;if(this.lexer.state.top=!0,this.lexer.blockTokens(c,o,!0),this.lexer.state.top=h,n.length===0)break;let d=o.at(-1);if(d?.type==="code")break;if(d?.type==="blockquote"){let O=d,f=n.join(`
+`),S=O.raw+`
+`+f.replace(this.rules.other.blockquoteSetextReplace2,""),z=this.blockquote(S);o[o.length-1]=z,s=`${s}
+${f}`,r=r.substring(0,r.length-O.text.length)+z.text;break}else if(d?.type==="list"){let O=d,f=O.raw+`
+`+n.join(`
+`),S=this.list(f);o[o.length-1]=S,s=s.substring(0,s.length-d.raw.length)+S.raw,r=r.substring(0,r.length-O.raw.length)+S.raw,n=f.substring(o.at(-1).raw.length).split(`
+`);continue}}return{type:"blockquote",raw:s,tokens:o,text:r}}}list(e){let t=this.rules.block.list.exec(e);if(t){let n=t[1].trim(),s=n.length>1,r={type:"list",raw:"",ordered:s,start:s?+n.slice(0,-1):"",loose:!1,items:[]};n=s?`\\d{1,9}\\${n.slice(-1)}`:`\\${n}`,this.options.pedantic&&(n=s?n:"[*+-]");let o=this.rules.other.listItemRegex(n),i=!1;for(;e;){let a=!1,p="",c="";if(!(t=o.exec(e))||this.rules.block.hr.test(e))break;p=t[0],e=e.substring(p.length);let h=xe(t[2].split(`
+`,1)[0],t[1].length),d=e.split(`
+`,1)[0],O=!h.trim(),f=0;if(this.options.pedantic?(f=2,c=h.trimStart()):O?f=t[1].length+1:(f=h.search(this.rules.other.nonSpaceChar),f=f>4?1:f,c=h.slice(f),f+=t[1].length),O&&this.rules.other.blankLine.test(d)&&(p+=d+`
+`,e=e.substring(d.length+1),a=!0),!a){let S=this.rules.other.nextBulletRegex(f),z=this.rules.other.hrRegex(f),re=this.rules.other.fencesBeginRegex(f),se=this.rules.other.headingBeginRegex(f),Te=this.rules.other.htmlBeginRegex(f),Oe=this.rules.other.blockquoteBeginRegex(f);for(;e;){let N=e.split(`
+`,1)[0],q;if(d=N,this.options.pedantic?(d=d.replace(this.rules.other.listReplaceNesting,"  "),q=d):q=d.replace(this.rules.other.tabCharGlobal,"    "),re.test(d)||se.test(d)||Te.test(d)||Oe.test(d)||S.test(d)||z.test(d))break;if(q.search(this.rules.other.nonSpaceChar)>=f||!d.trim())c+=`
+`+q.slice(f);else{if(O||h.replace(this.rules.other.tabCharGlobal,"    ").search(this.rules.other.nonSpaceChar)>=4||re.test(h)||se.test(h)||z.test(h))break;c+=`
+`+d}O=!d.trim(),p+=N+`
+`,e=e.substring(N.length+1),h=q.slice(f)}}r.loose||(i?r.loose=!0:this.rules.other.doubleBlankLine.test(p)&&(i=!0)),r.items.push({type:"list_item",raw:p,task:!!this.options.gfm&&this.rules.other.listIsTask.test(c),loose:!1,text:c,tokens:[]}),r.raw+=p}let u=r.items.at(-1);if(u)u.raw=u.raw.trimEnd(),u.text=u.text.trimEnd();else return;r.raw=r.raw.trimEnd();for(let a of r.items)if(this.lexer.state.top=!1,a.tokens=this.lexer.blockTokens(a.text,[]),!r.loose){let p=a.tokens.filter(h=>h.type==="space"),c=p.length>0&&p.some(h=>this.rules.other.anyLine.test(h.raw));r.loose=c}for(let a of r.items){let p=a.tokens[0];if(a.task&&(p?.type==="text"||p?.type==="paragraph")){a.text=a.text.replace(this.rules.other.listReplaceTask,""),p.raw=p.raw.replace(this.rules.other.listReplaceTask,""),p.text=p.text.replace(this.rules.other.listReplaceTask,"");for(let h=this.lexer.inlineQueue.length-1;h>=0;h--)if(this.rules.other.listIsTask.test(this.lexer.inlineQueue[h].src)){this.lexer.inlineQueue[h].src=this.lexer.inlineQueue[h].src.replace(this.rules.other.listReplaceTask,"");break}let c=this.rules.other.listTaskCheckbox.exec(a.raw);if(c){let h={type:"checkbox",raw:c[0]+" ",checked:c[0]!=="[ ]"};a.checked=h.checked,r.loose?a.tokens[0]&&["paragraph","text"].includes(a.tokens[0].type)&&"tokens"in a.tokens[0]&&a.tokens[0].tokens?(a.tokens[0].raw=h.raw+a.tokens[0].raw,a.tokens[0].text=h.raw+a.tokens[0].text,a.tokens[0].tokens.unshift(h)):a.tokens.unshift({type:"paragraph",raw:h.raw,text:h.raw,tokens:[h]}):a.tokens.unshift(h)}}else a.task&&(a.task=!1)}if(r.loose)for(let a of r.items){a.loose=!0;for(let p of a.tokens)p.type==="text"&&(p.type="paragraph")}return r}}html(e){let t=this.rules.block.html.exec(e);if(t){let n=ne(t[0]);return{type:"html",block:!0,raw:n,pre:t[1]==="pre"||t[1]==="script"||t[1]==="style",text:n}}}def(e){let t=this.rules.block.def.exec(e);if(t){let n=t[1].toLowerCase().replace(this.rules.other.multipleSpaceGlobal," "),s=t[2]?t[2].replace(this.rules.other.hrefBrackets,"$1").replace(this.rules.inline.anyPunctuation,"$1"):"",r=t[3]?t[3].substring(1,t[3].length-1).replace(this.rules.inline.anyPunctuation,"$1"):t[3];return{type:"def",tag:n,raw:L(t[0],`
+`),href:s,title:r}}}table(e){let t=this.rules.block.table.exec(e);if(!t||!this.rules.other.tableDelimiter.test(t[2]))return;let n=te(t[1]),s=t[2].replace(this.rules.other.tableAlignChars,"").split("|"),r=t[3]?.trim()?t[3].replace(this.rules.other.tableRowBlankLine,"").split(`
+`):[],o={type:"table",raw:L(t[0],`
+`),header:[],align:[],rows:[]};if(n.length===s.length){for(let i of s)this.rules.other.tableAlignRight.test(i)?o.align.push("right"):this.rules.other.tableAlignCenter.test(i)?o.align.push("center"):this.rules.other.tableAlignLeft.test(i)?o.align.push("left"):o.align.push(null);for(let i=0;i<n.length;i++)o.header.push({text:n[i],tokens:this.lexer.inline(n[i]),header:!0,align:o.align[i]});for(let i of r)o.rows.push(te(i,o.header.length).map((u,a)=>({text:u,tokens:this.lexer.inline(u),header:!1,align:o.align[a]})));return o}}lheading(e){let t=this.rules.block.lheading.exec(e);if(t){let n=t[1].trim();return{type:"heading",raw:L(t[0],`
+`),depth:t[2].charAt(0)==="="?1:2,text:n,tokens:this.lexer.inline(n)}}}paragraph(e){let t=this.rules.block.paragraph.exec(e);if(t){let n=t[1].charAt(t[1].length-1)===`
+`?t[1].slice(0,-1):t[1];return{type:"paragraph",raw:t[0],text:n,tokens:this.lexer.inline(n)}}}text(e){let t=this.rules.block.text.exec(e);if(t)return{type:"text",raw:t[0],text:t[0],tokens:this.lexer.inline(t[0])}}escape(e){let t=this.rules.inline.escape.exec(e);if(t)return{type:"escape",raw:t[0],text:t[1]}}tag(e){let t=this.rules.inline.tag.exec(e);if(t)return!this.lexer.state.inLink&&this.rules.other.startATag.test(t[0])?this.lexer.state.inLink=!0:this.lexer.state.inLink&&this.rules.other.endATag.test(t[0])&&(this.lexer.state.inLink=!1),!this.lexer.state.inRawBlock&&this.rules.other.startPreScriptTag.test(t[0])?this.lexer.state.inRawBlock=!0:this.lexer.state.inRawBlock&&this.rules.other.endPreScriptTag.test(t[0])&&(this.lexer.state.inRawBlock=!1),{type:"html",raw:t[0],inLink:this.lexer.state.inLink,inRawBlock:this.lexer.state.inRawBlock,block:!1,text:t[0]}}link(e){let t=this.rules.inline.link.exec(e);if(t){let n=t[2].trim();if(!this.options.pedantic&&this.rules.other.startAngleBracket.test(n)){if(!this.rules.other.endAngleBracket.test(n))return;let o=L(n.slice(0,-1),"\\");if((n.length-o.length)%2===0)return}else{let o=me(t[2],"()");if(o===-2)return;if(o>-1){let u=(t[0].indexOf("!")===0?5:4)+t[1].length+o;t[2]=t[2].substring(0,o),t[0]=t[0].substring(0,u).trim(),t[3]=""}}let s=t[2],r="";if(this.options.pedantic){let o=this.rules.other.pedanticHrefTitle.exec(s);o&&(s=o[1],r=o[3])}else r=t[3]?t[3].slice(1,-1):"";return s=s.trim(),this.rules.other.startAngleBracket.test(s)&&(this.options.pedantic&&!this.rules.other.endAngleBracket.test(n)?s=s.slice(1):s=s.slice(1,-1)),be(t,{href:s&&s.replace(this.rules.inline.anyPunctuation,"$1"),title:r&&r.replace(this.rules.inline.anyPunctuation,"$1")},t[0],this.lexer,this.rules)}}reflink(e,t){let n;if((n=this.rules.inline.reflink.exec(e))||(n=this.rules.inline.nolink.exec(e))){let s=(n[2]||n[1]).replace(this.rules.other.multipleSpaceGlobal," "),r=t[s.toLowerCase()];if(!r){let o=n[0].charAt(0);return{type:"text",raw:o,text:o}}return be(n,r,n[0],this.lexer,this.rules)}}emStrong(e,t,n=""){let s=this.rules.inline.emStrongLDelim.exec(e);if(!s||!s[1]&&!s[2]&&!s[3]&&!s[4]||s[4]&&n.match(this.rules.other.unicodeAlphaNumeric))return;if(!(s[1]||s[3]||"")||!n||this.rules.inline.punctuation.exec(n)){let o=[...s[0]].length-1,i,u,a=o,p=0,c=s[0][0],h=n===c,d=c==="*"?this.rules.inline.emStrongRDelimAst:this.rules.inline.emStrongRDelimUnd;for(d.lastIndex=0,t=t.slice(-1*e.length+o);(s=d.exec(t))!==null;){if(i=s[1]||s[2]||s[3]||s[4]||s[5]||s[6],!i)continue;if(u=[...i].length,s[3]||s[4]){a+=u;continue}else if(s[5]||s[6]){if(o%3&&!((o+u)%3)){p+=u;continue}if(h)break}if(a-=u,a>0)continue;u=Math.min(u,u+a+p);let O=[...s[0]][0].length,f=e.slice(0,o+s.index+O+u);if(Math.min(o,u)%2){let z=f.slice(1,-1);return{type:"em",raw:f,text:z,tokens:this.lexer.inlineTokens(z)}}let S=f.slice(2,-2);return{type:"strong",raw:f,text:S,tokens:this.lexer.inlineTokens(S)}}}}codespan(e){let t=this.rules.inline.code.exec(e);if(t){let n=t[2].replace(this.rules.other.newLineCharGlobal," "),s=this.rules.other.nonSpaceChar.test(n),r=this.rules.other.startingSpaceChar.test(n)&&this.rules.other.endingSpaceChar.test(n);return s&&r&&(n=n.substring(1,n.length-1)),{type:"codespan",raw:t[0],text:n}}}br(e){let t=this.rules.inline.br.exec(e);if(t)return{type:"br",raw:t[0]}}del(e,t,n=""){let s=this.rules.inline.delLDelim.exec(e);if(!s)return;if(!(s[1]||"")||!n||this.rules.inline.punctuation.exec(n)){let o=[...s[0]].length-1,i,u,a=o,p=this.rules.inline.delRDelim;for(p.lastIndex=0,t=t.slice(-1*e.length+o);(s=p.exec(t))!==null;){if(i=s[1]||s[2]||s[3]||s[4]||s[5]||s[6],!i||(u=[...i].length,u!==o))continue;if(s[3]||s[4]){a+=u;continue}if(a-=u,a>0)continue;u=Math.min(u,u+a);let c=[...s[0]][0].length,h=e.slice(0,o+s.index+c+u),d=h.slice(o,-o);return{type:"del",raw:h,text:d,tokens:this.lexer.inlineTokens(d)}}}}autolink(e){let t=this.rules.inline.autolink.exec(e);if(t){let n,s;return t[2]==="@"?(n=t[1],s="mailto:"+n):(n=t[1],s=n),{type:"link",raw:t[0],text:n,href:s,autolink:!0,tokens:[{type:"text",raw:n,text:n}]}}}url(e){let t;if(t=this.rules.inline.url.exec(e)){let n,s;if(t[2]==="@")n=t[0],s="mailto:"+n;else{let r;do r=t[0],t[0]=this.rules.inline._backpedal.exec(t[0])?.[0]??"";while(r!==t[0]);n=t[0],t[1]==="www."?s="http://"+t[0]:s=t[0]}return{type:"link",raw:t[0],text:n,href:s,autolink:!0,tokens:[{type:"text",raw:n,text:n}]}}}inlineText(e){let t=this.rules.inline.text.exec(e);if(t){let n=this.lexer.state.inRawBlock;return{type:"text",raw:t[0],text:t[0],escaped:n}}}};var x=class l{tokens;options;state;inlineQueue;tokenizer;constructor(e){this.tokens=[],this.tokens.links=Object.create(null),this.options=e||R,this.options.tokenizer=this.options.tokenizer||new w,this.tokenizer=this.options.tokenizer,this.tokenizer.options=this.options,this.tokenizer.lexer=this,this.inlineQueue=[],this.state={inLink:!1,inRawBlock:!1,linkEmitted:!1,top:!0};let t={other:m,block:Z.normal,inline:B.normal};this.options.pedantic?(t.block=Z.pedantic,t.inline=B.pedantic):this.options.gfm&&(t.block=Z.gfm,this.options.breaks?t.inline=B.breaks:t.inline=B.gfm),this.tokenizer.rules=t}static get rules(){return{block:Z,inline:B}}static lex(e,t){return new l(t).lex(e)}static lexInline(e,t){return new l(t).inlineTokens(e)}lex(e){e=e.replace(m.carriageReturn,`
+`),this.blockTokens(e,this.tokens);for(let t=0;t<this.inlineQueue.length;t++){let n=this.inlineQueue[t];this.inlineTokens(n.src,n.tokens)}return this.inlineQueue=[],this.tokens}blockTokens(e,t=[],n=!1){this.tokenizer.lexer=this,this.options.pedantic&&(e=e.replace(m.tabCharGlobal,"    ").replace(m.spaceLine,""));let s=1/0;for(;e;){if(e.length<s)s=e.length;else{this.infiniteLoopError(e.charCodeAt(0));break}let r;if(this.options.extensions?.block?.some(i=>(r=i.call({lexer:this},e,t))?(e=e.substring(r.raw.length),t.push(r),!0):!1))continue;if(r=this.tokenizer.space(e)){e=e.substring(r.raw.length);let i=t.at(-1);r.raw.length===1&&i!==void 0?i.raw+=`
+`:t.push(r);continue}if(r=this.tokenizer.code(e)){e=e.substring(r.raw.length);let i=t.at(-1);i?.type==="paragraph"||i?.type==="text"?(i.raw+=(i.raw.endsWith(`
+`)?"":`
+`)+r.raw,i.text+=`
+`+r.text,this.inlineQueue.at(-1).src=i.text):t.push(r);continue}if(r=this.tokenizer.fences(e)){e=e.substring(r.raw.length),t.push(r);continue}if(r=this.tokenizer.heading(e)){e=e.substring(r.raw.length),t.push(r);continue}if(r=this.tokenizer.hr(e)){e=e.substring(r.raw.length),t.push(r);continue}if(r=this.tokenizer.blockquote(e)){e=e.substring(r.raw.length),t.push(r);continue}if(r=this.tokenizer.list(e)){e=e.substring(r.raw.length),t.push(r);continue}if(r=this.tokenizer.html(e)){e=e.substring(r.raw.length),t.push(r);continue}if(r=this.tokenizer.def(e)){e=e.substring(r.raw.length);let i=t.at(-1);i?.type==="paragraph"||i?.type==="text"?(i.raw+=(i.raw.endsWith(`
+`)?"":`
+`)+r.raw,i.text+=`
+`+r.raw,this.inlineQueue.at(-1).src=i.text):this.tokens.links[r.tag]||(this.tokens.links[r.tag]={href:r.href,title:r.title},t.push(r));continue}if(r=this.tokenizer.table(e)){e=e.substring(r.raw.length),t.push(r);continue}if(r=this.tokenizer.lheading(e)){e=e.substring(r.raw.length),t.push(r);continue}let o=e;if(this.options.extensions?.startBlock){let i=1/0,u=e.slice(1),a;this.options.extensions.startBlock.forEach(p=>{a=p.call({lexer:this},u),typeof a=="number"&&a>=0&&(i=Math.min(i,a))}),i<1/0&&i>=0&&(o=e.substring(0,i+1))}if(this.state.top&&(r=this.tokenizer.paragraph(o))){let i=t.at(-1);n&&i?.type==="paragraph"?(i.raw+=(i.raw.endsWith(`
+`)?"":`
+`)+r.raw,i.text+=`
+`+r.text,this.inlineQueue.pop(),this.inlineQueue.at(-1).src=i.text):t.push(r),n=o.length!==e.length,e=e.substring(r.raw.length);continue}if(r=this.tokenizer.text(e)){e=e.substring(r.raw.length);let i=t.at(-1);i?.type==="text"?(i.raw+=(i.raw.endsWith(`
+`)?"":`
+`)+r.raw,i.text+=`
+`+r.text,this.inlineQueue.pop(),this.inlineQueue.at(-1).src=i.text):t.push(r);continue}if(e){this.infiniteLoopError(e.charCodeAt(0));break}}return this.state.top=!0,t}inline(e,t=[]){return this.inlineQueue.push({src:e,tokens:t}),t}linkInText(e){if(!e.includes("["))return!1;let t=this.tokenizer.rules.inline.link;for(let n of e.matchAll(this.tokenizer.rules.inline.blockSkip))if(t.test(n[0])&&e.charAt(n.index-1)!=="!")return!0;for(let n of e.matchAll(this.tokenizer.rules.inline.reflinkSearch)){let s=n[0],r=s.lastIndexOf("[");if(!(s.charAt(0)==="!"||!Object.hasOwn(this.tokens.links,s.slice(r+1,-1)))&&!(r>1&&this.linkInText(s.slice(1,r-1))))return!0}return!1}inlineTokens(e,t=[]){this.tokenizer.lexer=this;let n=e;if(this.tokens.links&&e.includes("[")){let i=this.tokenizer.rules.inline.reflinkSearch,u=a=>{let p=a.lastIndexOf("[");if(!Object.hasOwn(this.tokens.links,a.slice(p+1,-1)))return a;if(p>1&&a.charAt(0)!=="!"){let c=a.slice(1,p-1);if(this.linkInText(c))return"["+c.replace(i,u)+"]["+"a".repeat(a.length-p-2)+"]"}return"["+"a".repeat(a.length-2)+"]"};n=n.replace(i,u)}n=n.replace(this.tokenizer.rules.inline.anyPunctuation,i=>"+".repeat(i.length)),n=n.replace(this.tokenizer.rules.inline.blockSkip,(i,u,a)=>{let p=a?a.length:0;return i.slice(0,p)+"["+"a".repeat(i.length-p-2)+"]"}),n=this.options.hooks?.emStrongMask?.call({lexer:this},n)??n;let s=!1,r="",o=1/0;for(;e;){if(e.length<o)o=e.length;else{this.infiniteLoopError(e.charCodeAt(0));break}s||(r=""),s=!1;let i;if(this.options.extensions?.inline?.some(a=>(i=a.call({lexer:this},e,t))?(e=e.substring(i.raw.length),t.push(i),!0):!1))continue;if(i=this.tokenizer.escape(e)){e=e.substring(i.raw.length),t.push(i);continue}if(i=this.tokenizer.tag(e)){e=e.substring(i.raw.length),t.push(i);continue}if(i=this.tokenizer.link(e)){e=e.substring(i.raw.length),t.push(i);continue}if(i=this.tokenizer.reflink(e,this.tokens.links)){e=e.substring(i.raw.length);let a=t.at(-1);i.type==="text"&&a?.type==="text"?(a.raw+=i.raw,a.text+=i.text):t.push(i);continue}if(i=this.tokenizer.emStrong(e,n,r)){e=e.substring(i.raw.length),t.push(i);continue}if(i=this.tokenizer.codespan(e)){e=e.substring(i.raw.length),t.push(i);continue}if(i=this.tokenizer.br(e)){e=e.substring(i.raw.length),t.push(i);continue}if(i=this.tokenizer.del(e,n,r)){e=e.substring(i.raw.length),t.push(i);continue}if(i=this.tokenizer.autolink(e)){e=e.substring(i.raw.length),t.push(i);continue}if(!this.state.inLink&&(i=this.tokenizer.url(e))){e=e.substring(i.raw.length),t.push(i);continue}let u=e;if(this.options.extensions?.startInline){let a=1/0,p=e.slice(1),c;this.options.extensions.startInline.forEach(h=>{c=h.call({lexer:this},p),typeof c=="number"&&c>=0&&(a=Math.min(a,c))}),a<1/0&&a>=0&&(u=e.substring(0,a+1))}if(i=this.tokenizer.inlineText(u)){e=e.substring(i.raw.length),i.raw.slice(-1)!=="_"&&(r=i.raw.slice(-1)),s=!0;let a=t.at(-1);a?.type==="text"?(a.raw+=i.raw,a.text+=i.text):t.push(i);continue}if(e){this.infiniteLoopError(e.charCodeAt(0));break}}return t}infiniteLoopError(e){let t="Infinite loop on byte: "+e;if(this.options.silent)console.error(t);else throw new Error(t)}};var y=class{options;parser;constructor(e){this.options=e||R}space(e){return""}code({text:e,lang:t,escaped:n}){let s=(t||"").match(m.notSpaceStart)?.[0],r=e?e.replace(m.endingNewline,"")+`
+`:"";return s?'<pre><code class="language-'+T(s)+'">'+(n?r:T(r,!0))+`</code></pre>
+`:"<pre><code>"+(n?r:T(r,!0))+`</code></pre>
+`}blockquote({tokens:e}){return`<blockquote>
+${this.parser.parse(e)}</blockquote>
+`}html({text:e}){return e}def(e){return""}heading({tokens:e,depth:t}){return`<h${t}>${this.parser.parseInline(e)}</h${t}>
+`}hr(e){return`<hr>
+`}list(e){let t=e.ordered,n=e.start,s="";for(let i=0;i<e.items.length;i++){let u=e.items[i];s+=this.listitem(u)}let r=t?"ol":"ul",o=t&&n!==1?' start="'+n+'"':"";return"<"+r+o+`>
+`+s+"</"+r+`>
+`}listitem(e){return`<li>${this.parser.parse(e.tokens)}</li>
+`}checkbox({checked:e}){return"<input "+(e?'checked="" ':"")+'disabled="" type="checkbox"> '}paragraph({tokens:e}){return`<p>${this.parser.parseInline(e)}</p>
+`}table(e){let t="",n="";for(let r=0;r<e.header.length;r++)n+=this.tablecell(e.header[r]);t+=this.tablerow({text:n});let s="";for(let r=0;r<e.rows.length;r++){let o=e.rows[r];n="";for(let i=0;i<o.length;i++)n+=this.tablecell(o[i]);s+=this.tablerow({text:n})}return s&&(s=`<tbody>${s}</tbody>`),`<table>
+<thead>
+`+t+`</thead>
+`+s+`</table>
+`}tablerow({text:e}){return`<tr>
+${e}</tr>
+`}tablecell(e){let t=this.parser.parseInline(e.tokens),n=e.header?"th":"td";return(e.align?`<${n} align="${e.align}">`:`<${n}>`)+t+`</${n}>
+`}strong({tokens:e}){return`<strong>${this.parser.parseInline(e)}</strong>`}em({tokens:e}){return`<em>${this.parser.parseInline(e)}</em>`}codespan({text:e}){return`<code>${T(e,!0)}</code>`}br(e){return"<br>"}del({tokens:e}){return`<del>${this.parser.parseInline(e)}</del>`}link({href:e,title:t,text:n,tokens:s,autolink:r}){let o=r?T(n,!0):this.parser.parseInline(s),i=ee(e);if(i===null)return o;e=T(i,r);let u='<a href="'+e+'"';return t&&(u+=' title="'+T(t)+'"'),u+=">"+o+"</a>",u}image({href:e,title:t,text:n,tokens:s}){s&&(n=this.parser.parseInline(s,this.parser.textRenderer));let r=ee(e);if(r===null)return T(n);e=r;let o=`<img src="${T(e)}" alt="${T(n)}"`;return t&&(o+=` title="${T(t)}"`),o+=">",o}text(e){return"tokens"in e&&e.tokens?this.parser.parseInline(e.tokens):"escaped"in e&&e.escaped?e.text:T(e.text)}};var _=class{strong({text:e}){return e}em({text:e}){return e}codespan({text:e}){return e}del({text:e}){return e}html({text:e}){return e}text({text:e}){return e}link({text:e}){return""+e}image({text:e}){return""+e}br(){return""}checkbox({raw:e}){return e}};var b=class l{options;renderer;textRenderer;constructor(e){this.options=e||R,this.options.renderer=this.options.renderer||new y,this.renderer=this.options.renderer,this.renderer.options=this.options,this.renderer.parser=this,this.textRenderer=new _}static parse(e,t){return new l(t).parse(e)}static parseInline(e,t){return new l(t).parseInline(e)}parse(e){this.renderer.parser=this;let t="";for(let n=0;n<e.length;n++){let s=e[n];if(this.options.extensions?.renderers?.[s.type]){let o=s,i=this.options.extensions.renderers[o.type].call({parser:this},o);if(i!==!1||!["space","hr","heading","code","table","blockquote","list","checkbox","html","def","paragraph","text"].includes(o.type)){t+=i||"";continue}}let r=s;switch(r.type){case"space":{t+=this.renderer.space(r);break}case"hr":{t+=this.renderer.hr(r);break}case"heading":{t+=this.renderer.heading(r);break}case"code":{t+=this.renderer.code(r);break}case"table":{t+=this.renderer.table(r);break}case"blockquote":{t+=this.renderer.blockquote(r);break}case"list":{t+=this.renderer.list(r);break}case"checkbox":{t+=this.renderer.checkbox(r);break}case"html":{t+=this.renderer.html(r);break}case"def":{t+=this.renderer.def(r);break}case"paragraph":{t+=this.renderer.paragraph(r);break}case"text":{t+=this.renderer.text(r);break}default:{let o='Token with "'+r.type+'" type was not found.';if(this.options.silent)return console.error(o),"";throw new Error(o)}}}return t}parseInline(e,t=this.renderer){this.renderer.parser=this;let n="";for(let s=0;s<e.length;s++){let r=e[s];if(this.options.extensions?.renderers?.[r.type]){let i=this.options.extensions.renderers[r.type].call({parser:this},r);if(i!==!1||!["escape","html","link","image","checkbox","strong","em","codespan","br","del","text"].includes(r.type)){n+=i||"";continue}}let o=r;switch(o.type){case"escape":{n+=t.text(o);break}case"html":{n+=t.html(o);break}case"link":{n+=t.link(o);break}case"image":{n+=t.image(o);break}case"checkbox":{n+=t.checkbox(o);break}case"strong":{n+=t.strong(o);break}case"em":{n+=t.em(o);break}case"codespan":{n+=t.codespan(o);break}case"br":{n+=t.br(o);break}case"del":{n+=t.del(o);break}case"text":{n+=t.text(o);break}default:{let i='Token with "'+o.type+'" type was not found.';if(this.options.silent)return console.error(i),"";throw new Error(i)}}}return n}};var P=class{options;block;constructor(e){this.options=e||R}static passThroughHooks=new Set(["preprocess","postprocess","processAllTokens","emStrongMask"]);static passThroughHooksRespectAsync=new Set(["preprocess","postprocess","processAllTokens"]);preprocess(e){return e}postprocess(e){return e}processAllTokens(e){return e}emStrongMask(e){return e}provideLexer(e=this.block){return e?x.lex:x.lexInline}provideParser(e=this.block){return e?b.parse:b.parseInline}};var D=class{defaults=E();options=this.setOptions;parse=this.parseMarkdown(!0);parseInline=this.parseMarkdown(!1);Parser=b;Renderer=y;TextRenderer=_;Lexer=x;Tokenizer=w;Hooks=P;constructor(...e){this.use(...e)}walkTokens(e,t){let n=[];for(let s of e)switch(n=n.concat(t.call(this,s)),s.type){case"table":{let r=s;for(let o of r.header)n=n.concat(this.walkTokens(o.tokens,t));for(let o of r.rows)for(let i of o)n=n.concat(this.walkTokens(i.tokens,t));break}case"list":{let r=s;n=n.concat(this.walkTokens(r.items,t));break}default:{let r=s;this.defaults.extensions?.childTokens?.[r.type]?this.defaults.extensions.childTokens[r.type].forEach(o=>{let i=r[o].flat(1/0);n=n.concat(this.walkTokens(i,t))}):r.tokens&&(n=n.concat(this.walkTokens(r.tokens,t)))}}return n}use(...e){let t=this.defaults.extensions||{renderers:{},childTokens:{}};return e.forEach(n=>{let s={...n};if(s.async=this.defaults.async||s.async||!1,n.extensions&&(n.extensions.forEach(r=>{if(!r.name)throw new Error("extension name required");if("renderer"in r){let o=t.renderers[r.name];o?t.renderers[r.name]=function(...i){let u=r.renderer.apply(this,i);return u===!1&&(u=o.apply(this,i)),u}:t.renderers[r.name]=r.renderer}if("tokenizer"in r){if(!r.level||r.level!=="block"&&r.level!=="inline")throw new Error("extension level must be 'block' or 'inline'");let o=t[r.level];o?o.unshift(r.tokenizer):t[r.level]=[r.tokenizer],r.start&&(r.level==="block"?t.startBlock?t.startBlock.push(r.start):t.startBlock=[r.start]:r.level==="inline"&&(t.startInline?t.startInline.push(r.start):t.startInline=[r.start]))}"childTokens"in r&&r.childTokens&&(t.childTokens[r.name]=r.childTokens)}),s.extensions=t),n.renderer){let r=this.defaults.renderer||new y(this.defaults);for(let o in n.renderer){if(!(o in r))throw new Error(`renderer '${o}' does not exist`);if(["options","parser"].includes(o))continue;let i=o,u=n.renderer[i],a=r[i];r[i]=(...p)=>{let c=u.apply(r,p);return c===!1&&(c=a.apply(r,p)),c||""}}s.renderer=r}if(n.tokenizer){let r=this.defaults.tokenizer||new w(this.defaults);for(let o in n.tokenizer){if(!(o in r))throw new Error(`tokenizer '${o}' does not exist`);if(["options","rules","lexer"].includes(o))continue;let i=o,u=n.tokenizer[i],a=r[i];r[i]=(...p)=>{let c=u.apply(r,p);return c===!1&&(c=a.apply(r,p)),c}}s.tokenizer=r}if(n.hooks){let r=this.defaults.hooks||new P;for(let o in n.hooks){if(!(o in r))throw new Error(`hook '${o}' does not exist`);if(["options","block"].includes(o))continue;let i=o,u=n.hooks[i],a=r[i];P.passThroughHooks.has(o)?r[i]=p=>{if(this.defaults.async&&P.passThroughHooksRespectAsync.has(o))return(async()=>{let h=await u.call(r,p);return a.call(r,h)})();let c=u.call(r,p);return a.call(r,c)}:r[i]=(...p)=>{if(this.defaults.async)return(async()=>{let h=await u.apply(r,p);return h===!1&&(h=await a.apply(r,p)),h})();let c=u.apply(r,p);return c===!1&&(c=a.apply(r,p)),c}}s.hooks=r}if(n.walkTokens){let r=this.defaults.walkTokens,o=n.walkTokens;s.walkTokens=function(i){let u=[];return u.push(o.call(this,i)),r&&(u=u.concat(r.call(this,i))),u}}this.defaults={...this.defaults,...s}}),this}setOptions(e){return this.defaults={...this.defaults,...e},this}lexer(e,t){return x.lex(e,t??this.defaults)}parser(e,t){return b.parse(e,t??this.defaults)}parseMarkdown(e){return(n,s)=>{let r={...s},o={...this.defaults,...r},i=this.onError(!!o.silent,!!o.async);if(this.defaults.async===!0&&r.async===!1)return i(new Error("marked(): The async option was set to true by an extension. Remove async: false from the parse options object to return a Promise."));if(typeof n>"u"||n===null)return i(new Error("marked(): input parameter is undefined or null"));if(typeof n!="string")return i(new Error("marked(): input parameter is of type "+Object.prototype.toString.call(n)+", string expected"));if(o.hooks&&(o.hooks.options=o,o.hooks.block=e),o.async)return(async()=>{let u=o.hooks?await o.hooks.preprocess(n):n,p=await(o.hooks?await o.hooks.provideLexer(e):e?x.lex:x.lexInline)(u,o),c=o.hooks?await o.hooks.processAllTokens(p):p;o.walkTokens&&await Promise.all(this.walkTokens(c,o.walkTokens));let d=await(o.hooks?await o.hooks.provideParser(e):e?b.parse:b.parseInline)(c,o);return o.hooks?await o.hooks.postprocess(d):d})().catch(i);try{o.hooks&&(n=o.hooks.preprocess(n));let a=(o.hooks?o.hooks.provideLexer(e):e?x.lex:x.lexInline)(n,o);o.hooks&&(a=o.hooks.processAllTokens(a)),o.walkTokens&&this.walkTokens(a,o.walkTokens);let c=(o.hooks?o.hooks.provideParser(e):e?b.parse:b.parseInline)(a,o);return o.hooks&&(c=o.hooks.postprocess(c)),c}catch(u){return i(u)}}}onError(e,t){return n=>{if(n.message+=`
+Please report this to https://github.com/markedjs/marked.`,e){let s="<p>An error occurred:</p><pre>"+T(n.message+"",!0)+"</pre>";return t?Promise.resolve(s):s}if(t)return Promise.reject(n);throw n}}};var A=new D;function g(l,e){return A.parse(l,e)}g.options=g.setOptions=function(l){return A.setOptions(l),g.defaults=A.defaults,F(g.defaults),g};g.getDefaults=E;g.defaults=R;function Re(...l){return A.use(...l),g.defaults=A.defaults,F(g.defaults),g}g.use=Re;g.walkTokens=function(l,e){return A.walkTokens(l,e)};g.parseInline=A.parseInline;g.Parser=b;g.parser=b.parse;g.Renderer=y;g.TextRenderer=_;g.Lexer=x;g.lexer=x.lex;g.Tokenizer=w;g.Hooks=P;g.parse=g;var wt=g.options,yt=g.setOptions,Pt=g.walkTokens,St=g.parseInline,_t=g,$t=b.parse,Lt=x.lex;
+
+if(__exports != exports)module.exports = exports;return module.exports}));
+//# sourceMappingURL=marked.umd.js.map
+
+</script>
 <script>
 /* ================= 状态 ================= */
+// Desktop handoff is memory-only and must never enter browser persistence.
+const browserTokens=window.__OSS_BROWSER_TOKENS__ || null;
+delete window.__OSS_BROWSER_TOKENS__;
+
 const state = {
   keyword:'', language:'', topic:'', stars:'', pushed:'', sort:'stars', perPage:30,
   tokens:{ github:'', gitee:'' },
@@ -684,6 +944,24 @@ const state = {
   loading:false, tab:'all', lastQuery:'', curRepo:null
 };
 
+const DESKTOP = window.__OSS_DESKTOP__ === true;
+let previewEpoch = 0;
+let desktopPrefs = {};
+function localCall(command,args){ return window.ossDesktop.invoke(command,args || {}); }
+async function desktopResponse(command,args){
+  const r=await localCall(command,args);
+  return new Response(r.body,{status:r.status,headers:Object.fromEntries(Object.entries(r.headers||{}).filter(x=>x[1]!=null))});
+}
+function openExternal(url){
+  let u;try{u=new URL(url);}catch(_){return;}
+  if(!/^https?:$/.test(u.protocol)||u.username||u.password)return;
+  if(DESKTOP)localCall('open_external',{url:u.href}).catch(e=>toast(e.message,false));
+  else window.open(u.href,'_blank','noopener,noreferrer');
+}
+document.addEventListener('click',function(e){
+  const a=e.target.closest && e.target.closest('a[href]');
+  if(a && !a.getAttribute('href').startsWith('#')){let u;try{u=new URL(a.href);}catch(_){e.preventDefault();return;}if(!/^https?:$/.test(u.protocol)||u.username||u.password){e.preventDefault();return;}if(DESKTOP){e.preventDefault();openExternal(u.href);}}
+});
 const LANGS = {
   JavaScript:'#f1e05a', TypeScript:'#3178c6', Python:'#3572A5', Go:'#00ADD8',
   Rust:'#dea584', Java:'#b07219', 'C++':'#f34b7d', C:'#555555', 'C#':'#178600',
@@ -794,7 +1072,7 @@ function parseRepoRef(input){
 async function ghFetch(path, accept){
   const headers = { 'Accept': accept || 'application/vnd.github+json' };
   if(state.tokens.github) headers['Authorization'] = 'Bearer ' + state.tokens.github;
-  const res = await fetch('https://api.github.com' + path, { headers: headers });
+  const res = DESKTOP ? await desktopResponse('request',{platform:'github',path:path,accept:accept||'application/vnd.github+json'}) : await fetch('https://api.github.com' + path, { headers: headers });
   if(!res.ok){
     const e = new Error('HTTP ' + res.status);
     e.status = res.status;
@@ -810,7 +1088,7 @@ async function giteeFetch(path, needToken){
   }
   let url = 'https://gitee.com/api/v5' + path;
   if(tk) url += (url.indexOf('?') > -1 ? '&' : '?') + 'access_token=' + encodeURIComponent(tk);
-  const res = await fetch(url, { headers: { 'Accept': 'application/json' } });
+  const res = DESKTOP ? await desktopResponse('request',{platform:'gitee',path:path}) : await fetch(url, { headers: { 'Accept': 'application/json' } });
   if(!res.ok){
     const e = new Error('HTTP ' + res.status);
     e.status = res.status;
@@ -863,8 +1141,8 @@ function buildGithubQuery(){
     const d = new Date(Date.now() - Number(state.pushed) * 86400000);
     parts.push('pushed:>' + d.toISOString().slice(0,10));
   }
-  if($('#noArch').checked) parts.push('archived:false');
-  if($('#noFork').checked) parts.push('fork:false');
+  if(state.noArch) parts.push('archived:false');
+  if(state.noFork) parts.push('fork:false');
   return parts.length ? parts.join(' ') : 'stars:>10000';
 }
 /* Gitee 不认 GitHub 的限定语法，把这些 token 去掉再发 */
@@ -877,10 +1155,98 @@ function buildGiteeQuery(){
 }
 
 /* ================= 搜索 ================= */
-async function runSearch(isLoadMore){
-  if(state.loading) return;
+let queuedSearch = false;
+let lastScrollY=window.scrollY, lastScrollTime=performance.now(), scrollSpeed=0, requestTime=800, scrollTravel=0, scrollDirection=0;
+function revealSearch(){document.querySelector('.topbar').classList.remove('is-hidden');}
+function updateScrollIntent(){
+  const y=Math.max(0,window.scrollY),now=performance.now(),delta=y-lastScrollY;
+  const direction=Math.sign(delta);
+  scrollSpeed=Math.abs(delta)/Math.max(16,now-lastScrollTime);
+  lastScrollY=y;lastScrollTime=now;
+  if(direction && direction!==scrollDirection)scrollTravel=0;
+  if(direction){scrollDirection=direction;scrollTravel+=Math.abs(delta);}
+  const bar=document.querySelector('.topbar');
+  if(y<80||bar.contains(document.activeElement)){revealSearch();return;}
+  if(document.body.style.overflow==='hidden')return;
+  if(scrollTravel>=12){bar.classList.toggle('is-hidden',direction>0);scrollTravel=0;}
+}
+function prefetchDistance(){
+  const speed=performance.now()-lastScrollTime<500?scrollSpeed:0;
+  return Math.min(window.innerHeight*6,Math.max(window.innerHeight*2,speed*(requestTime+500)));
+}
+document.addEventListener('keydown',e=>{
+  if(e.defaultPrevented||e.key!=='/'||e.ctrlKey||e.metaKey||e.altKey||e.isComposing)return;
+  const editable='input,textarea,select,[contenteditable]:not([contenteditable="false"]),[role="textbox"]';
+  if(e.target?.closest?.(editable)||document.activeElement?.closest?.(editable))return;
+  if(document.body.style.overflow==='hidden'||$('#tokenDialog').open)return;
+  // Consume only the shortcut press; once focused, slash is ordinary input.
+  e.preventDefault();e.stopPropagation();
+  revealSearch();$('#kw').focus({preventScroll:true});
+},true);
+function searchByName(){
+  const keyword=$('#kw').value.trim();if(!keyword)return;
+  $('#kw').value=keyword.replace(/\s+in:name\b/g,'')+' in:name';
+  for(const id of ['lang','topic','stars','pushed'])$('#'+id).value='';
+  $('#noArch').checked=false;$('#noFork').checked=false;$('#sort').value='best';
+  revealSearch();runSearch(false);
+}
 
+let appendingPage=false, autoLoadPaused=false, loadCheckQueued=false, searchGeneration=0;
+let renderedResultKeys=[], renderedResultTab=null;
+function morePlatforms(){
+  return ['github','gitee'].filter(p=>(state.tab==='all'||state.tab===p) &&
+    (p==='github'||!!state.tokens.gitee) && state.hasMore[p]);
+}
+function updateMoreState(){
+  const platforms=morePlatforms();
+  const failed=platforms.filter(p=>state.status[p]==='error');
+  const busy=state.loading||state.pending.github||state.pending.gitee;
+  const visible=state.items.length>0 || platforms.length>0;
+  $('#moreWrap').style.display=visible?'flex':'none';
+  $('#moreStatus').textContent=busy?'正在加载更多项目…':failed.length?
+    failed.map(p=>p==='github'?'GitHub':'Gitee').join('、')+' 加载失败，点击重试':
+    !platforms.length?'已显示全部可获取的结果':autoLoadPaused?'本页没有新增匹配项目，可继续查找':'向下滚动，自动加载更多';
+  $('#moreBtn').style.display=platforms.length?'inline-flex':'none';
+  $('#moreBtn').disabled=!!busy;
+  $('#moreBtn').querySelector('span').textContent=failed.length?'重试加载':autoLoadPaused?'继续查找':'加载更多';
+  $('#results').setAttribute('aria-busy',busy?'true':'false');
+}
+async function loadMoreResults(manual=false){
+  if(state.loading||queuedSearch)return;
+  const available=morePlatforms();
+  const failed=available.filter(p=>state.status[p]==='error');
+  if(!available.length || (!manual&&(autoLoadPaused||failed.length)))return;
+  const platforms=failed.length?failed:available;
+  for(const p of platforms){if(state.status[p]!=='error')state.pages[p]++;}
+  const before=state.items.length,generation=searchGeneration;
+  autoLoadPaused=false;
+  await runSearch(true,platforms);
+  if(generation!==searchGeneration)return;
+  // Filtered/duplicate-only pages must not cause an unbounded request loop.
+  if(!queuedSearch && state.items.length===before)autoLoadPaused=true;
+  updateMoreState();
+}
+function checkLoadMore(){
+  if(document.hidden||state.loading||queuedSearch||!state.items.length||autoLoadPaused)return;
+  if(document.body.style.overflow==='hidden'||$('#drawer').classList.contains('on')||$('#tokenDialog').open)return;
+  const footer=$('#moreWrap');if(footer.style.display==='none')return;
+  const rect=footer.getBoundingClientRect(),height=window.innerHeight;
+  if(rect.bottom>=0&&rect.top<=height+prefetchDistance())loadMoreResults(false);
+}
+function scheduleLoadCheck(){
+  if(loadCheckQueued)return;loadCheckQueued=true;
+  (window.requestAnimationFrame||((fn)=>setTimeout(fn,16)))(()=>{loadCheckQueued=false;checkLoadMore();});
+}
+window.addEventListener('scroll',()=>{updateScrollIntent();scheduleLoadCheck();},{passive:true});
+window.addEventListener('resize',scheduleLoadCheck);
+document.addEventListener('visibilitychange',scheduleLoadCheck);
+async function runSearch(isLoadMore,platforms){
+  if(state.loading){if(!isLoadMore)queuedSearch=true;return;}
+
+  appendingPage=!!isLoadMore;
   if(!isLoadMore){
+    searchGeneration++;
+    autoLoadPaused=false;renderedResultKeys=[];renderedResultTab=null;
     state.keyword = $('#kw').value;
     state.pages = { github:1, gitee:1 };
     state.hasMore = { github:true, gitee:true };
@@ -906,20 +1272,23 @@ async function runSearch(isLoadMore){
     }
   }
 
-  // 读条件
+  // Only a fresh search reads controls; pagination keeps its query snapshot.
+  if(!isLoadMore){
   state.language = $('#lang').value;
   state.topic = $('#topic').value;
   state.stars = $('#stars').value;
   state.pushed = $('#pushed').value;
   state.sort = $('#sort').value;
   state.perPage = parseInt($('#perPage').value, 10) || 30;
+  state.noArch=$('#noArch').checked;state.noFork=$('#noFork').checked;
   saveState();
+  }
 
+  const requested=platforms || ['github',...(state.tokens.gitee?['gitee']:[])];
   state.loading = true;
-  state.pending.github = true;
-  state.pending.gitee = !!state.tokens.gitee;
-  state.status.github = 'pending';
-  if(state.tokens.gitee) state.status.gitee = 'pending';
+  state.pending.github = requested.includes('github');
+  state.pending.gitee = requested.includes('gitee');
+  requested.forEach(p=>{state.status[p]='pending';state.errors[p]=null;});
   if(!isLoadMore && !state.items.length) renderSkeleton();
 
   const echo = state.lastQuery || state.keyword;
@@ -927,17 +1296,22 @@ async function runSearch(isLoadMore){
   $('#queryEcho').textContent = echo || '(空)';
 
   // 两边各自返回、各自渲染，谁先到谁先出
+  const requestStarted=performance.now();
   const jobs = [];
-  jobs.push(searchGitHub());
-  if(state.tokens.gitee) jobs.push(searchGitee());
-  else state.status.gitee = 'notoken';
+  updateMoreState();
+  if(requested.includes('github'))jobs.push(searchGitHub());
+  if(requested.includes('gitee'))jobs.push(searchGitee());
+  else if(!state.tokens.gitee)state.status.gitee = 'notoken';
 
   await Promise.all(jobs);
+  requestTime=Math.max(300,performance.now()-requestStarted);
 
   state.loading = false;
+  if(queuedSearch){queuedSearch=false;return runSearch(false);}
   sortItems();
   render();
   updateGiteeTip();
+  scheduleLoadCheck();
 }
 
 async function searchGitHub(){
@@ -991,8 +1365,8 @@ async function searchGitee(){
       if(lang && String(r.lang).toLowerCase() !== lang) return false;
       if(!matchStars(r.stars, state.stars)) return false;
       if(!withinDays(r.pushedAt, state.pushed)) return false;
-      if($('#noArch').checked && r.archived) return false;
-      if($('#noFork').checked && r.fork) return false;
+      if(state.noArch && r.archived) return false;
+      if(state.noFork && r.fork) return false;
       return true;
     });
 
@@ -1020,6 +1394,7 @@ function addItems(arr){
 }
 
 function sortItems(){
+  if(appendingPage)return; // Preserve already-read order; new pages append.
   const s = state.sort;
   if(s === 'best') return;
   state.items.sort(function(a, b){
@@ -1044,13 +1419,13 @@ function renderSkeleton(){
 }
 
 function avatarHTML(r){
-  if(r.avatar) return '<img class="card-avatar" src="' + esc(r.avatar) + '" alt="" loading="lazy">';
+  if(r.avatar) return '<img class="card-avatar" src="' + esc(r.avatar) + '" alt="" loading="eager">';
   return '<div class="card-avatar-fb">' + esc((r.name || '?').slice(0,1)) + '</div>';
 }
 
 function render(){
+  if(queuedSearch)return;
   const box = $('#results');
-  box.innerHTML = '';
 
   const ghCount = state.items.filter(function(i){ return i.platform === 'github'; }).length;
   const gtCount = state.items.filter(function(i){ return i.platform === 'gitee'; }).length;
@@ -1064,23 +1439,31 @@ function render(){
   const pend = state.pending.github || state.pending.gitee;
 
   // 骨架占位：还有平台没回来就垫在末尾，谁回来就替换谁
-  const skelCount = pend ? (list.length ? 3 : 5) : 0;
+  const skelCount = pend && !appendingPage ? (list.length ? 3 : 5) : 0;
 
   if(!list.length && !pend){
     box.innerHTML = emptyStateHTML(ghCount, gtCount);
     $('#resultCount').textContent = '';
-    $('#moreWrap').style.display = 'none';
+    renderedResultKeys=[];renderedResultTab=null;
+    updateMoreState();
     return;
   }
 
+  const keys=list.map(r=>r.platform+'|'+r.full);
+  const canAppend=renderedResultTab===state.tab && renderedResultKeys.length>0 &&
+    renderedResultKeys.length<=keys.length && renderedResultKeys.every((key,i)=>key===keys[i]);
+  box.querySelectorAll('.skeleton').forEach(node=>node.remove());
+  if(!canAppend)box.replaceChildren();
+  const start=canAppend?renderedResultKeys.length:0;
   const frag = document.createDocumentFragment();
-  list.forEach(function(r){ frag.appendChild(buildCard(r)); });
+  list.slice(start).forEach(function(r){ frag.appendChild(buildCard(r)); });
   for(let i=0;i<skelCount;i++){
     const d = document.createElement('div');
     d.className = 'skeleton';
     frag.appendChild(d);
   }
   box.appendChild(frag);
+  renderedResultKeys=keys;renderedResultTab=state.tab;
 
   const parts = ['GitHub ' + ghCount, 'Gitee ' + gtCount];
   const head = state.items.length
@@ -1089,9 +1472,7 @@ function render(){
   $('#resultCount').innerHTML = head +
     (pend ? ' <span class="spin" style="display:inline-block;vertical-align:-2px;margin-left:2px"></span>' : '');
 
-  const canMore = !pend && (state.hasMore.github || (state.tokens.gitee && state.hasMore.gitee));
-  $('#moreWrap').style.display = canMore ? 'flex' : 'none';
-  $('#moreBtn').disabled = !!pend;
+  updateMoreState();
 }
 
 function emptyStateHTML(ghCount, gtCount){
@@ -1099,7 +1480,7 @@ function emptyStateHTML(ghCount, gtCount){
   rows.push(statusRow('GitHub', state.status.github, state.errors.github, ghCount));
   rows.push(statusRow('Gitee', state.status.gitee, state.errors.gitee, gtCount));
   return '<div class="state"><b>没有匹配的项目</b>' +
-    '<p>两边都查过了，结果如下。Gitee 的搜索只收录公开项目，私有仓库永远不会出现在结果里；新项目 star 太少也可能还没进索引。</p>' +
+    '<p>关键词搜索会叠加当前 Star、语言和更新时间等筛选；作者/仓库名直达不受这些筛选影响。查找具体项目可点顶部“按名称找”清除筛选后重试。</p><p>两边都查过了，结果如下。Gitee 的搜索只收录公开项目，私有仓库永远不会出现在结果里；新项目 star 太少也可能还没进索引。</p>' +
     '<div class="status-list">' + rows.join('') + '</div>' +
     '<div class="act"><button class="btn" id="relaxBtn"><span>放宽条件再试</span></button></div>' +
     '</div>';
@@ -1185,6 +1566,11 @@ function buildCard(r){
     setTimeout(function(){ cb.classList.remove('done'); }, 1600);
   });
 
+  const actions=document.createElement('div');
+  actions.className='card-actions';
+  actions.appendChild(makeFavoriteButton(r));
+  actions.appendChild(cb);
+  card.appendChild(actions);
   card.addEventListener('click', function(){ openPreview(r); });
   return card;
 }
@@ -1196,6 +1582,10 @@ function updateGiteeTip(){
 
 /* ================= 预览抽屉 ================= */
 async function openPreview(item){
+  // 原生 modal 位于 top layer，普通 README 抽屉无法用 z-index 覆盖它。
+  document.querySelectorAll('dialog[open]').forEach(dialog=>dialog.close());
+  hideNotificationPreview();
+  const epoch=++previewEpoch;
   state.curRepo = item;
   $('#scrim').classList.add('on');
   $('#drawer').classList.add('on');
@@ -1214,9 +1604,11 @@ async function openPreview(item){
   let repo = item, detailErr = null;
   try{
     repo = pf === 'github' ? await detailGitHub(item.full) : await detailGitee(item.full);
+    if(epoch!==previewEpoch)return;
     state.curRepo = repo;
   }catch(e){ detailErr = e; }
 
+  if(epoch!==previewEpoch)return;
   if(detailErr){
     const base = pf === 'gitee' ? 'https://gitee.com/' : 'https://github.com/';
     let why = '接口返回 ' + esc(detailErr.status || '异常') + '，可能是网络问题或限流。';
@@ -1299,53 +1691,28 @@ function renderInfo(r){
     }).join('') + '</div>';
 }
 
-async function loadReadmeGitHub(repo){
-  const box = $('#readmeBox');
-  if(!box) return;
+async function loadReadmeGitHub(repo){ return loadReadme(repo,'github'); }
+async function loadReadmeGitee(repo){ return loadReadme(repo,'gitee'); }
+async function loadReadme(repo,pf){
+  const epoch=previewEpoch;
+  const box=$('#readmeBox');
   try{
-    const res = await ghFetch('/repos/' + repo.full + '/readme', 'application/vnd.github.html+json');
-    const html = await res.text();
-    const el = $('#readmeBox');
-    if(!el) return;
-    el.innerHTML = fixReadmeHTML(html, 'https://raw.githubusercontent.com/' + repo.full + '/HEAD/', 'https://github.com/' + repo.full + '/blob/HEAD/');
+    const res=pf==='github' ? await ghFetch('/repos/'+repo.full+'/readme') : await giteeFetch('/repos/'+repo.full+'/readme',false);
+    const data=await res.json();
+    if(epoch!==previewEpoch || !box.isConnected)return;
+    const md=data.encoding==='base64' ? b64ToUtf8(data.content||'') : (data.content||'');
+    if(!md){box.textContent='这个仓库没有 README 内容。';return;}
+    await ensureMarked();
+    if(epoch!==previewEpoch || !box.isConnected)return;
+    const branch=encodeURIComponent(repo.branch || (pf==='github'?'main':'master'));
+    const path=(data.path||'README.md').split('/').slice(0,-1).map(encodeURIComponent).join('/');
+    const dir=path ? path+'/' : '';
+    const rawBase=pf==='github'?'https://raw.githubusercontent.com/'+repo.full+'/'+branch+'/'+dir:'https://gitee.com/'+repo.full+'/raw/'+branch+'/'+dir;
+    const blobBase='https://'+(pf==='github'?'github.com':'gitee.com')+'/'+repo.full+'/blob/'+branch+'/'+dir;
+    showReadme(box,fixReadmeHTML(sanitizeHTML(window.marked.parse(md)),rawBase,blobBase));
   }catch(e){
-    const el = $('#readmeBox');
-    if(!el) return;
-    let msg = 'README 读取失败。';
-    if(e.status === 404) msg = '这个仓库没有 README 文件。';
-    else if(e.status === 403 || e.status === 429) msg = '接口被限流，README 暂时读不出来，点上方「在 GitHub 打开」直接看。';
-    el.innerHTML = '<p style="color:#8a99b3">' + esc(msg) + '</p>';
-  }
-}
-
-async function loadReadmeGitee(repo){
-  const box = $('#readmeBox');
-  if(!box) return;
-  try{
-    const res = await giteeFetch('/repos/' + repo.full + '/readme', false);
-    const d = await res.json();
-    let md = '';
-    if(d.encoding === 'base64' && d.content) md = b64ToUtf8(d.content);
-    else if(d.content) md = d.content;
-
-    let markedOK = true;
-    try{ await ensureMarked(); }catch(_e){ markedOK = false; }
-
-    if(!markedOK){
-      box.innerHTML = '<pre style="white-space:pre-wrap;word-break:break-word;font-family:var(--mono);font-size:12px;line-height:1.7;color:#c3d3ea">' + esc(md) + '</pre>';
-      return;
-    }
-    const rawBase = 'https://gitee.com/' + repo.full + '/raw/' + (repo.branch || 'master') + '/';
-    const blobBase = 'https://gitee.com/' + repo.full + '/blob/' + (repo.branch || 'master') + '/';
-    const html = window.marked.parse(md, { mangle:false, headerIds:false });
-    box.innerHTML = fixReadmeHTML(sanitizeHTML(html), rawBase, blobBase);
-  }catch(e){
-    const el = $('#readmeBox');
-    if(!el) return;
-    let msg = 'README 读取失败。';
-    if(e && e.status === 404) msg = '这个仓库没有 README 文件。';
-    else if(e && e.status === 401) msg = '令牌无效，README 读不出来。';
-    el.innerHTML = '<p style="color:#8a99b3">' + esc(msg) + '</p>';
+    if(epoch!==previewEpoch || !box.isConnected)return;
+    box.textContent=e.status===404?'这个仓库没有 README 文件，或当前令牌没有读取权限。':'README 读取失败：'+(e.message||'网络异常');
   }
 }
 
@@ -1356,58 +1723,158 @@ function b64ToUtf8(b64){
   return new TextDecoder('utf-8').decode(bytes);
 }
 
-let markedPromise = null;
 function ensureMarked(){
-  if(window.marked) return Promise.resolve();
-  if(markedPromise) return markedPromise;
-  markedPromise = new Promise(function(resolve, reject){
-    const s = document.createElement('script');
-    s.src = 'https://fastly.jsdelivr.net/npm/marked@12.0.2/marked.min.js';
-    s.onload = function(){ resolve(); };
-    s.onerror = function(){ reject(new Error('marked load failed')); };
-    document.head.appendChild(s);
-  });
-  return markedPromise;
+  return window.marked ? Promise.resolve() : Promise.reject(new Error('内置 Markdown 解析器加载失败'));
 }
-
 function sanitizeHTML(html){
-  const doc = new DOMParser().parseFromString('<div id="root">' + html + '</div>', 'text/html');
-  const root = doc.getElementById('root');
-  root.querySelectorAll('script,style,iframe,object,embed,link,meta,form').forEach(function(n){ n.remove(); });
-  root.querySelectorAll('*').forEach(function(n){
-    Array.prototype.slice.call(n.attributes).forEach(function(a){
-      const nm = a.name.toLowerCase();
-      if(nm.indexOf('on') === 0 || (nm === 'href' && a.value.trim().toLowerCase().indexOf('javascript:') === 0)){
-        n.removeAttribute(a.name);
-      }
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  const allowed=new Set('p div span h1 h2 h3 h4 h5 h6 ul ol li blockquote pre code strong em b i del s hr br table thead tbody tfoot tr td th a img details summary input kbd sup sub dl dt dd picture source video'.split(' '));
+  const discard=new Set('script style iframe object embed link meta form button textarea select svg math base'.split(' '));
+  const attrs=new Set('href src alt title id colspan rowspan align open start type checked disabled controls poster'.split(' '));
+  Array.from(doc.body.querySelectorAll('*')).forEach(function(n){
+    const tag=n.tagName.toLowerCase();
+    if(discard.has(tag)){n.remove();return;}
+    if(!allowed.has(tag)){n.replaceWith(...n.childNodes);return;}
+    Array.from(n.attributes).forEach(function(a){
+      if(!attrs.has(a.name.toLowerCase()))n.removeAttribute(a.name);
+    });
+    if(tag==='input'){if(n.type!=='checkbox'){n.remove();return;}n.disabled=true;}
+    if(tag==='img'){n.setAttribute('loading','eager');n.setAttribute('referrerpolicy','no-referrer');}
+  });
+  const ids=new Set();
+  doc.body.querySelectorAll('h1,h2,h3,h4,h5,h6').forEach(h=>{if(h.id){ids.add(h.id);return;}const base=h.textContent.trim().toLowerCase().replace(/[^\p{L}\p{N}_\-\s]/gu,'').replace(/\s+/g,'-')||'section';let id=base,n=0;while(ids.has(id))id=base+'-'+(++n);ids.add(id);h.id=id;});
+  return doc.body.innerHTML;
+}
+function fixReadmeHTML(html,rawBase,blobBase){
+  const doc=new DOMParser().parseFromString(html,'text/html');
+  doc.body.querySelectorAll('[src],[href],[poster]').forEach(function(n){
+    ['src','href','poster'].forEach(function(attr){
+      let val=n.getAttribute(attr);if(!val)return;
+      if(attr==='href' && val.startsWith('#'))return;
+      try{
+        const u=new URL(val,attr==='href'?blobBase:rawBase);
+        if(!/^https?:$/.test(u.protocol)||u.username||u.password)throw new Error();
+        if(attr==='href' && u.hostname==='github.com' && u.pathname.includes('/blob/')){
+          // Repository links keep their web view; image links use rawBase separately.
+        }
+        n.setAttribute(attr,u.href);
+      }catch(_){n.removeAttribute(attr);}
     });
   });
-  return root.innerHTML;
-}
-
-function fixReadmeHTML(html, rawBase, blobBase){
-  const doc = new DOMParser().parseFromString(html, 'text/html');
-  doc.querySelectorAll('img').forEach(function(img){
-    let src = img.getAttribute('src') || '';
-    if(!src) return;
-    if(/^(https?:)?\/\//i.test(src) || src.indexOf('data:') === 0) return;
-    img.setAttribute('src', rawBase + src.replace(/^\.?\//, ''));
+  doc.body.querySelectorAll('img').forEach(function(img){
+    const src=img.getAttribute('src');
+    if(src && src.includes('github.com/') && src.includes('/blob/'))img.src=src.replace('github.com/','raw.githubusercontent.com/').replace('/blob/','/');
   });
-  doc.querySelectorAll('a').forEach(function(a){
-    const href = a.getAttribute('href') || '';
-    if(href.indexOf('#') === 0){ a.removeAttribute('target'); return; }
-    a.setAttribute('target', '_blank');
-    a.setAttribute('rel', 'noopener noreferrer');
-    if(/^(https?:)?\/\//i.test(href) || href.indexOf('mailto:') === 0) return;
-    a.setAttribute('href', blobBase + href.replace(/^\.?\//, ''));
+  doc.body.querySelectorAll('video').forEach(function(v){
+    const src=v.getAttribute('src') || (v.querySelector('source')||{}).src;
+    const a=doc.createElement('a');a.textContent='在浏览器中打开视频';
+    if(src)a.href=src;v.replaceWith(a);
   });
   return doc.body.innerHTML;
 }
+function showReadme(box,html){
+  const frame=document.createElement('iframe');
+  frame.title='仓库 README';frame.className='readme-frame';
+  // 同源仅为父页面测量与委托点击；绝不允许脚本、表单、弹窗或顶层导航。
+  frame.setAttribute('sandbox','allow-same-origin');
+  frame.setAttribute('scrolling','no');
+  frame.style.cssText='width:100%;height:1px;border:0;display:block;background:transparent;overflow:hidden';
+  const css='html{overflow:hidden;color-scheme:dark}body{margin:0;overflow:hidden;}#readmeContent{display:flow-root;padding:1px 0;color:#e8eefb;background:#111725;font:14px/1.7 -apple-system,BlinkMacSystemFont,"Segoe UI","Microsoft YaHei",sans-serif;overflow-wrap:anywhere}h1,h2,h3{line-height:1.35;margin:24px 0 12px}h1{font-size:26px}h2{font-size:21px;border-bottom:1px solid #232d42;padding-bottom:8px}p,ul,ol,blockquote,pre,table,details{margin:12px 0}a{color:#7fa6ff}img{max-width:100%;height:auto}pre{overflow:auto;background:#080b11;padding:14px;border-radius:8px}code,kbd{font-family:Consolas,monospace;font-size:13px;background:#080b11}blockquote{border-left:3px solid #6392ff;padding-left:14px;color:#8a99b3}table{border-collapse:collapse;display:block;overflow:auto}th,td{border:1px solid #232d42;padding:8px 12px}summary{cursor:pointer}input{pointer-events:none}';
+  frame.srcdoc=`<!doctype html><html><head><meta charset="utf-8"><meta name="referrer" content="no-referrer"><meta http-equiv="Content-Security-Policy" content="default-src 'none'; img-src https: http:; style-src 'unsafe-inline'; base-uri 'none'; form-action 'none'"><style>${css}</style></head><body><main id="readmeContent">${html}</main></body></html>`;
+  let poll=null,initialized=false;
+  function initialize(){
+    if(initialized || !frame.isConnected)return;
+    const doc=frame.contentDocument;if(!doc)return;
+    const content=doc.getElementById('readmeContent');if(!content)return;
+    initialized=true;clearInterval(poll);
+    const resize=()=>{const h=Math.max(1,Math.ceil(Math.max(content.getBoundingClientRect().height,content.scrollHeight)));if(frame.style.height!==h+'px')frame.style.height=h+'px';};
+    doc.addEventListener('toggle',resize,true);
+    window.addEventListener('resize',resize);
+    if(doc.fonts)doc.fonts.ready.then(resize);
+    doc.addEventListener('click',function(e){
+      const a=e.target.closest && e.target.closest('a[href]');if(!a)return;e.preventDefault();
+      const href=a.getAttribute('href');
+      if(href.startsWith('#')){try{const target=doc.getElementById(decodeURIComponent(href.slice(1)));if(target){const scroll=$('#dhBody').closest('.drawer-scroll');if(scroll){resize();scroll.scrollTop+=frame.getBoundingClientRect().top-scroll.getBoundingClientRect().top+target.getBoundingClientRect().top;}else target.scrollIntoView();}}catch(_){}}else openExternal(href);
+    });
+    doc.querySelectorAll('img').forEach(img=>{img.addEventListener('load',resize);img.addEventListener('error',()=>{const fallback=doc.createElement('span');fallback.textContent=img.alt||'图片加载失败';img.replaceWith(fallback);resize();});});
+    const observer=window.ResizeObserver?new ResizeObserver(resize):null;
+    if(observer)observer.observe(content);
+    const cleanup=new MutationObserver(()=>{if(!frame.isConnected){if(observer)observer.disconnect();window.removeEventListener('resize',resize);cleanup.disconnect();}});
+    cleanup.observe(document.body,{childList:true,subtree:true});
+    resize();
+  }
+  frame.addEventListener('load',initialize);
+  box.replaceChildren(frame);
+  // srcdoc DOM is available before remote images finish. Never gate text on load.
+  poll=setInterval(()=>{if(!frame.isConnected){clearInterval(poll);return;}initialize();},50);
+  initialize();
+}
+
+// Width changes keep the existing README iframe and its ResizeObserver alive.
+let preferredDrawerWidth=null, drawerDrag=null;
+function drawerWidthLimits(){
+  const viewport=document.documentElement.clientWidth||window.innerWidth;
+  const min=viewport<=760?viewport:Math.min(760,viewport*.94);
+  return {min,max:viewport<=760?viewport:Math.max(min,Math.floor(viewport*.85))};
+}
+function applyDrawerWidth(value,remember=false){
+  const {min,max}=drawerWidthLimits();
+  const width=Math.max(min,Math.min(max,Number.isFinite(value)?value:min));
+  if(remember)preferredDrawerWidth=width;
+  $('#drawer').style.setProperty('--drawer-width',width+'px');
+  const handle=$('#drawerResize'),fixed=max-min<1;
+  handle.setAttribute('aria-valuemin',String(Math.round(min)));
+  handle.setAttribute('aria-valuemax',String(Math.round(max)));
+  handle.setAttribute('aria-valuenow',String(Math.round(width)));
+  handle.setAttribute('aria-valuetext',Math.round(width)+' 像素');
+  handle.setAttribute('aria-disabled',String(fixed));handle.tabIndex=fixed?-1:0;
+  return width;
+}
+function finishDrawerResize(cancel=false){
+  if(!drawerDrag)return;
+  const drag=drawerDrag;drawerDrag=null;
+  document.body.classList.remove('drawer-resizing');
+  if(cancel){preferredDrawerWidth=drag.preferred;applyDrawerWidth(drag.width);}
+  else preferredDrawerWidth=parseFloat($('#drawer').style.getPropertyValue('--drawer-width'));
+  const handle=$('#drawerResize');
+  if(handle.hasPointerCapture?.(drag.id))handle.releasePointerCapture(drag.id);
+}
+$('#drawerResize').addEventListener('pointerdown',e=>{
+  const {min,max}=drawerWidthLimits();
+  if(e.button!==0||drawerDrag||max-min<1||!$('#drawer').classList.contains('on'))return;
+  e.preventDefault();
+  drawerDrag={id:e.pointerId,x:e.clientX,width:applyDrawerWidth(preferredDrawerWidth),preferred:preferredDrawerWidth};
+  $('#drawerResize').focus({preventScroll:true});
+  $('#drawerResize').setPointerCapture?.(e.pointerId);
+  document.body.classList.add('drawer-resizing');
+});
+window.addEventListener('pointermove',e=>{
+  if(drawerDrag&&e.pointerId===drawerDrag.id)applyDrawerWidth(drawerDrag.width+drawerDrag.x-e.clientX);
+});
+window.addEventListener('pointerup',e=>{if(drawerDrag&&e.pointerId===drawerDrag.id)finishDrawerResize();});
+window.addEventListener('pointercancel',e=>{if(drawerDrag&&e.pointerId===drawerDrag.id)finishDrawerResize(true);});
+$('#drawerResize').addEventListener('lostpointercapture',()=>finishDrawerResize(true));
+window.addEventListener('blur',()=>finishDrawerResize(true));
+function resetDrawerWidth(){preferredDrawerWidth=null;applyDrawerWidth(null);}
+$('#drawerResize').addEventListener('dblclick',resetDrawerWidth);
+$('#drawerResize').addEventListener('keydown',e=>{
+  if(e.key==='Escape'&&drawerDrag){e.preventDefault();e.stopPropagation();finishDrawerResize(true);return;}
+  if(!['ArrowLeft','ArrowRight','Home','End'].includes(e.key))return;
+  e.preventDefault();const {min,max}=drawerWidthLimits();
+  const width=parseFloat($('#drawer').style.getPropertyValue('--drawer-width')),step=e.shiftKey?64:32;
+  if(e.key==='Home')resetDrawerWidth();
+  else applyDrawerWidth(e.key==='End'?max:width+(e.key==='ArrowLeft'?step:-step),true);
+});
+window.addEventListener('resize',()=>{finishDrawerResize(true);applyDrawerWidth(preferredDrawerWidth);});
+applyDrawerWidth(preferredDrawerWidth);
 
 function closeDrawer(){
+  finishDrawerResize(true);
+  ++previewEpoch;
   $('#scrim').classList.remove('on');
   $('#drawer').classList.remove('on');
   document.body.style.overflow = '';
+  scheduleLoadCheck();
 }
 
 /* ================= 快捷标签 ================= */
@@ -1448,13 +1915,13 @@ async function verifyToken(pf){
   out.textContent = '验证中…';
   try{
     if(pf === 'github'){
-      const r = await fetch('https://api.github.com/user', { headers: { 'Authorization': 'Bearer ' + tk } });
+      const r = DESKTOP ? await desktopResponse('verify_token',{platform:pf,token:tk}) : await fetch('https://api.github.com/user', { headers: { 'Authorization': 'Bearer ' + tk } });
       if(!r.ok) throw new Error('HTTP ' + r.status);
       const d = await r.json();
       out.innerHTML = '<span style="color:#35d6a4">✓ 有效</span> · 账号 ' + esc(d.login) +
         ' · 额度 ' + esc(r.headers.get('x-ratelimit-limit') || '—') + ' 次/小时';
     } else {
-      const r = await fetch('https://gitee.com/api/v5/user?access_token=' + encodeURIComponent(tk));
+      const r = DESKTOP ? await desktopResponse('verify_token',{platform:pf,token:tk}) : await fetch('https://gitee.com/api/v5/user?access_token=' + encodeURIComponent(tk));
       if(!r.ok) throw new Error('HTTP ' + r.status);
       const d = await r.json();
       out.innerHTML = '<span style="color:#35d6a4">✓ 有效</span> · 账号 ' + esc(d.login || d.name || '—');
@@ -1467,6 +1934,13 @@ async function verifyToken(pf){
 /* ================= 本地记忆 ================= */
 const LS_KEY = 'oss_radar_v3';
 function saveState(){
+  if(browserTokens)return;
+  if(DESKTOP){
+    desktopPrefs={...desktopPrefs,keyword:$('#kw').value,language:$('#lang').value,topic:$('#topic').value,
+      stars:$('#stars').value,pushed:$('#pushed').value,sort:$('#sort').value,perPage:$('#perPage').value,
+      noArch:$('#noArch').checked,noFork:$('#noFork').checked,tab:state.tab};
+    localCall('save_prefs',{prefs:desktopPrefs}).catch(e=>toast(e.message,false));return;
+  }
   try{
     localStorage.setItem(LS_KEY, JSON.stringify({
       keyword:$('#kw').value, language:$('#lang').value, topic:$('#topic').value,
@@ -1477,20 +1951,23 @@ function saveState(){
 }
 function loadState(){
   try{
-    const s = JSON.parse(localStorage.getItem(LS_KEY) || '{}');
-    if(s.tokens){
+    const saved = DESKTOP ? desktopPrefs : browserTokens ? {} : JSON.parse(localStorage.getItem(LS_KEY) || '{}');
+    const s = DESKTOP && Object.hasOwn(saved,'q') && !Object.hasOwn(saved,'keyword') ? {...saved,keyword:saved.q,language:saved.lang,stars:typeof saved.stars==='number'?'>'+Math.max(0,saved.stars-1):saved.stars,pushed:saved.days||'',perPage:saved.pp,sort:({s:'stars',f:'forks',u:'updated'})[saved.sort]||'stars'} : saved;
+    if(!DESKTOP && s.tokens){
       state.tokens.github = s.tokens.github || '';
       state.tokens.gitee = s.tokens.gitee || '';
     }
-    $('#tokenGh').value = state.tokens.github;
-    $('#tokenGt').value = state.tokens.gitee;
+    $('#tokenGh').value = DESKTOP ? '' : state.tokens.github;
+    $('#tokenGt').value = DESKTOP ? '' : state.tokens.gitee;
     if(s.keyword !== undefined) $('#kw').value = s.keyword;
     if(s.language !== undefined) $('#lang').value = s.language;
     if(s.topic !== undefined) $('#topic').value = s.topic;
-    if(s.stars !== undefined) $('#stars').value = s.stars;
-    if(s.pushed !== undefined) $('#pushed').value = s.pushed;
+    if(s.stars !== undefined){if(!Array.from($('#stars').options).some(o=>o.value===String(s.stars))){const o=document.createElement('option');o.value=s.stars;o.textContent='已保存阈值 '+s.stars;$('#stars').append(o);}$('#stars').value=s.stars;}
+    if(s.pushed !== undefined){if(!Array.from($('#pushed').options).some(o=>o.value===String(s.pushed))){const o=document.createElement('option');o.value=s.pushed;o.textContent='最近 '+s.pushed+' 天';$('#pushed').append(o);}$('#pushed').value=s.pushed;}
     if(s.sort !== undefined) $('#sort').value = s.sort;
     if(s.perPage !== undefined) $('#perPage').value = s.perPage;
+    if(s.noArch !== undefined) $('#noArch').checked = s.noArch;
+    if(s.noFork !== undefined) $('#noFork').checked = s.noFork;
   }catch(_){}
 }
 
@@ -1511,36 +1988,52 @@ $('#kw').addEventListener('input', function(){
 $('#noArch').addEventListener('change', function(){ runSearch(false); });
 $('#noFork').addEventListener('change', function(){ runSearch(false); });
 
-$('#tokenBtn').addEventListener('click', function(){
-  const p = $('#tokenPanel');
-  const show = p.style.display === 'none' || !p.style.display;
-  p.style.display = show ? 'block' : 'none';
-  if(show) $('#tokenGh').focus();
-});
+let tokenOpener=null,settingsOpener=null;
+function activateSettingsTab(tab){
+  const tabs=$$('#settingsDialog [role=tab]'),panels=$$('#settingsDialog [role=tabpanel]');
+  tabs.forEach(button=>{const active=button===tab;button.setAttribute('aria-selected',String(active));button.tabIndex=active?0:-1;});
+  panels.forEach(panel=>panel.hidden=panel.id!==tab.getAttribute('aria-controls'));
+}
+function openSettings(tabId='settingsTabGeneral',opener=document.activeElement){
+  const dialog=$('#settingsDialog');settingsOpener=opener;activateSettingsTab($('#'+tabId));applySettings(updateLibrary.settings||{});if(!dialog.open)dialog.showModal();document.body.style.overflow='hidden';$('#'+tabId).focus();
+}
+function closeSettings(){if($('#tokenDialog').open)$('#tokenDialog').open=false;if($('#settingsDialog').open)$('#settingsDialog').close();}
+function openTokens(){
+  tokenOpener=document.activeElement;$('#tokenDialog').showModal();document.body.style.overflow='hidden';$('#tokenGh').focus();
+}
+function closeTokens(){if($('#tokenDialog').open)$('#tokenDialog').close();}
+$('#closeTokens').addEventListener('click',closeTokens);
+$('#doneTokens').addEventListener('click',closeTokens);
+$('#tokenDialog').addEventListener('close',()=>{document.body.style.overflow=$('#drawer').classList.contains('on')||$('#settingsDialog').open?'hidden':'';if(tokenOpener?.isConnected)tokenOpener.focus({preventScroll:true});});
+$('#tokenBtn').addEventListener('click', openTokens);
+$('#openTokenSettings').addEventListener('click',()=>{const returnTo=$('#settingsTabPlatforms');closeSettings();setTimeout(()=>{tokenOpener=returnTo;$('#tokenDialog').showModal();document.body.style.overflow='hidden';$('#tokenGh').focus();},0);});
+$('#settingsBtn').addEventListener('click',()=>openSettings('settingsTabGeneral',$('#settingsBtn')));
+$('#settingsClose').addEventListener('click',closeSettings);
+$('#settingsDialog').addEventListener('close',()=>{document.body.style.overflow=$('#drawer').classList.contains('on')?'hidden':'';const target=settingsOpener?.isConnected?settingsOpener:$('#settingsBtn');target.focus({preventScroll:true});});
+$$('#settingsDialog [role=tab]').forEach((tab,index,tabs)=>{tab.addEventListener('click',()=>activateSettingsTab(tab));tab.addEventListener('keydown',e=>{if(!['ArrowDown','ArrowRight','ArrowUp','ArrowLeft','Home','End'].includes(e.key))return;e.preventDefault();let next=e.key==='Home'?0:e.key==='End'?tabs.length-1:(index+(e.key==='ArrowDown'||e.key==='ArrowRight'?1:-1)+tabs.length)%tabs.length;activateSettingsTab(tabs[next]);tabs[next].focus();});});
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&$('#settingsDialog').open){e.preventDefault();closeSettings();}});
 $$('[data-verify]').forEach(function(b){
   b.addEventListener('click', function(){ verifyToken(b.getAttribute('data-verify')); });
 });
 $('#tokenGh').addEventListener('input', function(){
-  state.tokens.github = this.value.trim(); saveState();
+  if(!DESKTOP){state.tokens.github = this.value.trim(); saveState();}
 });
 $('#tokenGt').addEventListener('input', function(){
-  state.tokens.gitee = this.value.trim(); saveState(); updateGiteeTip();
+  if(!DESKTOP){state.tokens.gitee = this.value.trim(); saveState(); updateGiteeTip();}
 });
 
-$('#moreBtn').addEventListener('click', function(){
-  if(state.loading) return;
-  state.pages.github++;
-  state.pages.gitee++;
-  this.querySelector('span').textContent = '加载中…';
-  const btn = this;
-  runSearch(true).then(function(){ btn.querySelector('span').textContent = '加载更多'; });
-});
+$('#nameSearchBtn').addEventListener('click',searchByName);
+$('#kw').setAttribute('aria-keyshortcuts','/');
+$('#kw').title='按 / 聚焦搜索，Enter 开始搜索';
+$('#moreBtn').addEventListener('click',()=>loadMoreResults(true));
 
 $$('#tabs .tab').forEach(function(t){
   t.addEventListener('click', function(){
     state.tab = t.getAttribute('data-tab');
+    autoLoadPaused=false;
     $$('#tabs .tab').forEach(function(x){ x.classList.toggle('on', x === t); });
     render();
+    scheduleLoadCheck();
     saveState();
   });
 });
@@ -1570,7 +2063,7 @@ document.addEventListener('click', function(e){
 
 $('#scrim').addEventListener('click', closeDrawer);
 $('#closeDrawer').addEventListener('click', closeDrawer);
-document.addEventListener('keydown', function(e){ if(e.key === 'Escape') closeDrawer(); });
+document.addEventListener('keydown', function(e){ if(e.key === 'Escape' && !$('#tokenDialog').open) closeDrawer(); });
 
 /* 回到顶部：滚动超过一屏再出现，带动画进度 */
 (function(){
@@ -1604,7 +2097,7 @@ function closeHelp(){
   $('#helpScrim').classList.remove('on');
   $('#helpModal').classList.remove('on');
   if(!$('#drawer').classList.contains('on')) document.body.style.overflow = '';
-  try{ localStorage.setItem(HELP_KEY, '1'); }catch(_){}
+  if(DESKTOP){desktopPrefs.helpSeen=true;saveState();}else try{ localStorage.setItem(HELP_KEY, '1'); }catch(_){}
 }
 $('#helpBtn').addEventListener('click', openHelp);
 $('#helpScrim').addEventListener('click', closeHelp);
@@ -1614,14 +2107,311 @@ document.addEventListener('keydown', function(e){
   if(e.key === 'Escape' && $('#helpModal').classList.contains('on')) closeHelp();
 });
 try{
-  if(!localStorage.getItem(HELP_KEY)) setTimeout(openHelp, 700);
+  if(!DESKTOP && !localStorage.getItem(HELP_KEY)) setTimeout(openHelp, 700);
 }catch(_){}
 
+/* ================= 收藏 ================= */
+const FAVORITES_KEY='oss-radar:favorites:v1';
+let favorites=[],favoritesReady=false,favoritesError='',favoriteSaving=false;
+const favoriteKey=r=>(r.platform||'github')+':'+r.full;
+function cleanFavorite(r){
+  if(!r||!['github','gitee'].includes(r.platform)||typeof r.full!=='string'||! /^[\w.-]+\/[\w.-]+$/.test(r.full))return null;
+  const full=r.full;
+  return {platform:r.platform,full,name:full.split('/')[1],owner:full.split('/')[0],desc:String(r.desc||'').slice(0,2000),url:'https://'+(r.platform==='gitee'?'gitee.com':'github.com')+'/'+full,stars:Number(r.stars)||0,topics:[]};
+}
+async function loadFavorites(){
+  try{
+    const raw=DESKTOP?(await localCall('library_get'))?.favorites:JSON.parse(localStorage.getItem(FAVORITES_KEY)||'[]');
+    if(!Array.isArray(raw))throw new Error('收藏数据格式异常');
+    favorites=raw.map(cleanFavorite).filter(Boolean);favoritesReady=true;favoritesError='';
+  }catch(e){favoritesError='无法读取收藏：'+e.message;favoritesReady=false;}
+  syncFavoriteButtons();renderFavorites();
+}
+function syncFavoriteButtons(){
+  const badge=$('#favoritesCount');if(badge){badge.hidden=favorites.length===0;badge.textContent=favorites.length>99?'99+':String(favorites.length);}
+
+  $$('.favorite-btn').forEach(b=>{const saved=favorites.some(r=>favoriteKey(r)===b.dataset.repoKey);b.setAttribute('aria-pressed',String(saved));b.title=saved?'取消收藏':'收藏项目';b.setAttribute('aria-label',b.title);b.querySelector('svg').setAttribute('fill',saved?'currentColor':'none');b.disabled=favoriteSaving;});
+}
+async function toggleFavorite(repo){
+  if(favoriteSaving)return;
+  if(!favoritesReady)await loadFavorites();
+  if(!favoritesReady){toast(favoritesError,false);return;}
+  const r=cleanFavorite(repo);if(!r)return;
+  const key=favoriteKey(r),exists=favorites.some(x=>favoriteKey(x)===key);
+  const next=exists?favorites.filter(x=>favoriteKey(x)!==key):[r,...favorites];
+  favoriteSaving=true;syncFavoriteButtons();
+  try{
+    if(DESKTOP)await localCall('library_save',{favorites:next});
+    else localStorage.setItem(FAVORITES_KEY,JSON.stringify(next));
+    favorites=next;renderFavorites();toast(exists?'已取消收藏':'已收藏');
+  }catch(e){toast('保存收藏失败：'+e.message,false);}
+  finally{favoriteSaving=false;syncFavoriteButtons();}
+}
+function makeFavoriteButton(r){
+  const b=document.createElement('button');b.className='favorite-btn';b.type='button';b.dataset.repoKey=favoriteKey(r);
+  const saved=favorites.some(x=>favoriteKey(x)===favoriteKey(r));b.setAttribute('aria-pressed',String(saved));b.title=saved?'取消收藏':'收藏项目';b.setAttribute('aria-label',b.title);
+  b.innerHTML='<svg width="16" height="16" viewBox="0 0 24 24" fill="'+(saved?'currentColor':'none')+'" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/></svg>';
+  b.addEventListener('click',e=>{e.stopPropagation();toggleFavorite(r);});return b;
+}
+function renderFavorites(){
+  const list=$('#favoritesList');list.replaceChildren();
+  if(favoritesError){const p=document.createElement('p');p.textContent=favoritesError;list.append(p);return;}
+  if(!favorites.length){list.innerHTML='<div class="favorites-empty"><svg width="48" height="48" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.2" aria-hidden="true"><path d="M6 3h12v18l-6-4-6 4z"/><path d="M9 8h6m-6 3h4"/></svg><h3>还没有收藏</h3><p>点击项目卡片右上角的书签，将想关注的仓库收在这里。</p></div>';return;}
+  favorites.forEach(r=>{const row=document.createElement('div');row.className='favorite-row';const open=document.createElement('button');open.className='favorite-open';open.innerHTML='<strong>'+esc(r.full)+'</strong><small>'+esc(r.platform==='gitee'?'Gitee':'GitHub')+' · '+esc(r.desc||'暂无项目描述')+'</small>';open.addEventListener('click',()=>{$('#favoritesDialog').close();openPreview(r);});const remove=document.createElement('button');remove.className='favorite-remove';remove.textContent='取消收藏';remove.addEventListener('click',()=>toggleFavorite(r));row.append(open,remove);list.append(row);});
+}
+$('#favoritesBtn').addEventListener('click',()=>{renderFavorites();$('#favoritesDialog').showModal();document.body.style.overflow='hidden';});
+$('#favoritesClose').addEventListener('click',()=>$('#favoritesDialog').close());
+{
+  const dialog=$('#favoritesDialog');let backdropPointer=null;
+  const outside=e=>{const r=dialog.getBoundingClientRect();return e.clientX<r.left||e.clientX>r.right||e.clientY<r.top||e.clientY>r.bottom;};
+  dialog.addEventListener('pointerdown',e=>{backdropPointer=e.button===0&&outside(e)?e.pointerId:null;});
+  dialog.addEventListener('pointerup',e=>{const dismiss=backdropPointer!==null&&backdropPointer===e.pointerId&&outside(e);backdropPointer=null;if(dismiss)dialog.close();});
+  dialog.addEventListener('pointercancel',()=>{backdropPointer=null;});
+  dialog.addEventListener('close',()=>{backdropPointer=null;});
+}
+$('#favoritesDialog').addEventListener('close',()=>{document.body.style.overflow=$('#drawer').classList.contains('on')?'hidden':'';$('#favoritesBtn').focus({preventScroll:true});});
+
+/* ================= 更新中心 ================= */
+let updateLibrary={links:[],notifications:[],backgroundEnabled:false},checkingUpdates=false;
+function updateStatus(message){$('#updatesStatus').textContent=message;}
+function setUpdateLibrary(lib){
+  if(!lib||!Array.isArray(lib.links)||!Array.isArray(lib.notifications))throw new Error('更新中心数据格式异常');
+  lib.settings={flashOnMessage:true,badgeOnMessage:true,backgroundMotion:true,packagePreference:'ask',...(lib.settings||{})};
+  updateLibrary=lib;renderUpdates();renderMessages();renderNotificationPreview();applySettings(updateLibrary.settings);syncBackgroundMotion();
+}
+function emptyUpdates(text){return '<div class="updates-empty"><svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.4" aria-hidden="true"><path d="M18 8a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9M10 21h4"/></svg><span>'+esc(text)+'</span></div>';}
+function renderUpdates(){
+  const unread=updateLibrary.notifications.filter(n=>!n.read).length;
+  const showBadge=updateLibrary.settings?.badgeOnMessage!==false;
+  $('#updatesCount').hidden=!showBadge||!unread;$('#updatesCount').textContent=unread>99?'99+':String(unread);$('#updatesBtn').setAttribute('aria-label',showBadge&&unread?'消息，'+unread+' 条未读':'消息');
+  $('#backgroundEnabled').checked=updateLibrary.backgroundEnabled===true;
+  const notices=$('#updatesNotices');notices.replaceChildren();
+  if(!updateLibrary.notifications.length)notices.innerHTML=emptyUpdates('暂无更新提醒。关联应用后，有新发行版会显示在这里。');
+  updateLibrary.notifications.forEach(n=>{const row=document.createElement('div');row.className='update-entry';const text=document.createElement('div');text.innerHTML='<strong class="'+(!n.read?'unread':'')+'">'+esc(n.name||n.repo.full)+'</strong><small>'+esc(n.installedVersion)+' → '+esc(n.tag)+'</small><small>'+esc(n.kind==='upgrade'?'发现更高版本':'发现新发行版，版本格式不同，请核对是否需要更新')+'</small>';const open=document.createElement('button');open.className='btn';open.textContent='查看项目';open.onclick=async()=>{try{setUpdateLibrary(await localCall('notification_read',{id:n.id}));}catch(e){toast('标记已读失败：'+e.message,false);}$('#updatesDialog').close();openPreview({platform:n.repo.platform,full:n.repo.full});};row.append(text,open);notices.append(row);});
+  const links=$('#linkedApps');links.replaceChildren();
+  if(!updateLibrary.links.length)links.innerHTML=emptyUpdates('尚未关联应用。扫描后确认仓库和当前版本即可开始。');
+  updateLibrary.links.forEach(l=>{const row=document.createElement('div');row.className='update-entry';const text=document.createElement('div');text.innerHTML='<strong>'+esc(l.name)+'</strong><small>'+esc(l.repo.full)+' · 已确认版本 '+esc(l.installedVersion)+'</small><small>'+esc(l.lastError|| (l.latestRelease?.tag?'最新发行版 '+l.latestRelease.tag:l.lastCheckedAt?'暂无正式发行版':'尚未检查'))+'</small>';const remove=document.createElement('button');remove.className='favorite-remove';remove.textContent='解除关联';remove.onclick=async()=>{remove.disabled=true;try{setUpdateLibrary(await localCall('link_remove',{appId:l.appId}));}catch(e){updateStatus(e.message);remove.disabled=false;}};row.append(text,remove);links.append(row);});
+}
+
+/* ================= 消息、下载与设置 ================= */
+const selectedMessages=new Set();let previewOpenTimer=0,previewCloseTimer=0,nativeWindowVisible=true,downloadPreviewId=null;
+const sortedMessages=()=>[...updateLibrary.notifications].sort((a,b)=>(Number(b.createdAt)||0)-(Number(a.createdAt)||0)||String(a.id).localeCompare(String(b.id)));
+const filteredMessages=()=>sortedMessages().filter(n=>$('#messageFilter').value!=='unread'||!n.read);
+function messageText(n){return (n.name||n.repo?.full||'未知应用')+' · '+(n.installedVersion||'未知版本')+' → '+(n.releaseTag||n.tag||'未知发行版');}
+function renderNotificationPreview(){
+  const host=$('#notificationPreviewRows');host.replaceChildren();
+  const items=sortedMessages().slice(0,10);if(!items.length){const p=document.createElement('p');p.className='updates-hint';p.textContent='暂无消息';host.append(p);return;}
+  items.forEach(n=>{const button=document.createElement('button');button.type='button';button.className='preview-message';button.dataset.messageId=n.id;button.textContent=messageText(n);button.onclick=()=>openMessages();host.append(button);});
+}
+function updateMessageSelection(){
+  const visible=filteredMessages().map(n=>String(n.id)),selected=visible.filter(id=>selectedMessages.has(id));
+  $('#selectMessages').checked=visible.length>0&&selected.length===visible.length;$('#selectMessages').indeterminate=selected.length>0&&selected.length<visible.length;
+  $('#messageSelectionStatus').textContent='已选择 '+selectedMessages.size+' 条';
+}
+function renderMessages(){
+  if(!$('#messageRows'))return;const host=$('#messageRows');host.replaceChildren();
+  const items=filteredMessages();
+  if(!items.length){host.innerHTML=emptyUpdates($('#messageFilter').value==='unread'?'当前没有未读消息。':'暂无消息。');updateMessageSelection();return;}
+  items.forEach(n=>{const row=document.createElement('article');row.className='message-row';row.dataset.messageId=n.id;
+    const checkbox=document.createElement('input');checkbox.type='checkbox';checkbox.dataset.messageSelect='';checkbox.setAttribute('aria-label','选择 '+(n.name||n.id));checkbox.checked=selectedMessages.has(String(n.id));checkbox.onchange=()=>{checkbox.checked?selectedMessages.add(String(n.id)):selectedMessages.delete(String(n.id));updateMessageSelection();};
+    const text=document.createElement('div');const title=document.createElement('strong');title.className=n.read?'':'unread';title.textContent=n.name||n.repo?.full||'未知应用';const versions=document.createElement('small');versions.textContent=(n.installedVersion||'未知版本')+' → '+(n.releaseTag||n.tag||'未知发行版');const repo=document.createElement('small');repo.textContent=n.repo?.full||'仓库信息不可用';text.append(title,versions,repo);
+    const open=document.createElement('button');open.type='button';open.className='btn';open.textContent='查看项目';open.onclick=()=>{if(n.repo)openPreview(n.repo);};row.append(checkbox,text,open);host.append(row);
+  });updateMessageSelection();
+}
+function openMessages(){
+  hideNotificationPreview();if(!$('#updatesDialog').open){$('#updatesWebOnly').hidden=DESKTOP;$('#updatesDesktop').hidden=!DESKTOP;$('#updatesDialog').showModal();document.body.style.overflow='hidden';}
+  const panel=$('#messagesPage');$$('#updatesDesktop .workspace-panel').forEach(p=>p.hidden=p!==panel);$$('.workspace-nav button').forEach(b=>b.setAttribute('aria-current',b.getAttribute('aria-controls')===panel.id?'page':'false'));renderMessages();
+}
+function closeMessages(){if($('#updatesDialog').open)$('#updatesDialog').close();}
+function showNotificationPreview(){clearTimeout(previewCloseTimer);renderNotificationPreview();$('#notificationPreview').hidden=false;}
+function hideNotificationPreview(){clearTimeout(previewOpenTimer);$('#notificationPreview').hidden=true;}
+function schedulePreviewOpen(){clearTimeout(previewCloseTimer);previewOpenTimer=setTimeout(showNotificationPreview,150);}
+function schedulePreviewClose(event){const pointerLeft=event?.type==='mouseleave';clearTimeout(previewOpenTimer);previewCloseTimer=setTimeout(()=>{if(!$('#notificationPreview').matches(':hover')&&(pointerLeft||!$('#notificationPreview').contains(document.activeElement))&&!$('#updatesBtn').matches(':hover')&&(pointerLeft||document.activeElement!==$('#updatesBtn')))hideNotificationPreview();},200);}
+$('#updatesBtn').addEventListener('mouseenter',schedulePreviewOpen);$('#updatesBtn').addEventListener('focus',schedulePreviewOpen);$('#updatesBtn').addEventListener('mouseleave',schedulePreviewClose);$('#updatesBtn').addEventListener('blur',schedulePreviewClose);$('#notificationPreview').addEventListener('mouseenter',()=>clearTimeout(previewCloseTimer));$('#notificationPreview').addEventListener('mouseleave',schedulePreviewClose);$('#openAllMessages').addEventListener('click',openMessages);
+document.addEventListener('keydown',e=>{if(e.key==='Escape'&&!$('#notificationPreview').hidden){e.preventDefault();hideNotificationPreview();}});
+$('#messageFilter').addEventListener('change',()=>{selectedMessages.clear();renderMessages();});
+$('#selectMessages').addEventListener('change',function(){const ids=filteredMessages().map(n=>String(n.id));ids.forEach(id=>this.checked?selectedMessages.add(id):selectedMessages.delete(id));renderMessages();});
+async function applyMessageAction(action){
+  const ids=[...selectedMessages];if(!ids.length){updateStatus('请先选择消息。');return;}if(action==='delete'&&!confirm('确定删除所选 '+ids.length+' 条消息？删除后不会清除发行版去重记录。'))return;
+  try{setUpdateLibrary(await localCall('notifications_apply',{ids,action}));selectedMessages.clear();renderMessages();}catch(e){updateStatus('消息操作失败：'+e.message);}
+}
+$$('[data-message-action]').forEach(button=>button.addEventListener('click',()=>applyMessageAction(button.dataset.messageAction)));
+function formatBytes(value){const n=Number(value);if(!Number.isFinite(n)||n<0)return '大小未知';if(n<1024)return n+' B';if(n<1024*1024)return Math.round(n/1024)+' KB';return (n/1024/1024).toFixed(n<10*1024*1024?1:0)+' MB';}
+$('#downloadMessages').addEventListener('click',async()=>{const ids=[...selectedMessages];if(!ids.length){updateStatus('请先选择要下载附件的消息。');return;}try{const preview=await localCall('downloads_preview',{notificationIds:ids});downloadPreviewId=preview.previewId;$('#startDownloads').disabled=false;$('#downloadTarget').textContent='目标：'+(preview.target?.os||'未知系统')+' / '+(preview.target?.arch||'未知架构')+' · 保存到 '+(preview.directory||'桌面端配置目录');const host=$('#downloadItems');host.replaceChildren();
+  for(const item of preview.items||[]){const group=document.createElement('section');group.className='download-item';const title=document.createElement('strong');title.textContent=(item.name||item.notificationId)+' '+(item.version||'');group.append(title);for(const asset of item.assets||[]){const label=document.createElement('label');label.className='check';const input=document.createElement('input');input.type='radio';input.name='asset-'+item.notificationId;input.dataset.assetId=asset.id;input.dataset.notificationId=item.notificationId;input.disabled=asset.downloadable!==true;input.checked=asset.downloadable===true&&asset.compatible===true&&(item.assets||[]).filter(a=>a.downloadable&&a.compatible).length===1;const text=document.createElement('span');text.textContent=asset.name+' · '+(asset.arch||'未知架构')+' · '+formatBytes(asset.size)+' · '+(asset.digest?'摘要 '+asset.digest:'未提供校验摘要')+(asset.reason?' · '+asset.reason:'');label.append(input,text);group.append(label);}host.append(group);}$('#downloadErrors').textContent=(preview.errors||[]).map(e=>e.error||String(e)).join('；');$('#downloadPreview').hidden=false;}catch(e){updateStatus('下载预览失败：'+e.message);}});
+$('#startDownloads').addEventListener('click',async()=>{const selections=$$('#downloadItems [data-asset-id]:checked').map(input=>({notificationId:input.dataset.notificationId,assetId:input.dataset.assetId}));if(!downloadPreviewId||!selections.length){updateStatus('没有可确认的下载附件。');return;}try{const jobs=await localCall('downloads_start',{previewId:downloadPreviewId,selections});for(const job of jobs||[])renderDownloadJob(job);$('#startDownloads').disabled=true;updateStatus('下载任务已加入队列，最多同时下载两项。');}catch(e){updateStatus('开始下载失败：'+e.message);}});
+const downloadJobs=new Map();
+function renderDownloadJob(detail){let host=$('#downloadQueue');if(!host){host=document.createElement('div');host.id='downloadQueue';host.setAttribute('aria-live','polite');$('#downloadPreview').after(host);}const previous=downloadJobs.get(detail.jobId)||{};const job={...previous,...detail};downloadJobs.set(job.jobId,job);let row=document.getElementById('download-job-'+job.jobId);if(!row){row=document.createElement('div');row.id='download-job-'+job.jobId;row.className='download-item';host.append(row);}row.replaceChildren();const label=document.createElement('span');label.textContent=(job.notificationId||'')+' · '+({queued:'排队中',downloading:'下载中',completed:'下载完成（未安装）',cancelled:'已取消',failed:'失败'}[job.state]||job.state)+' · '+formatBytes(job.received||0)+' / '+formatBytes(job.total)+(job.error?' · '+job.error:'');row.append(label);if(['queued','downloading'].includes(job.state)){const cancel=document.createElement('button');cancel.className='btn';cancel.textContent='取消';cancel.onclick=async()=>{try{await localCall('downloads_cancel',{jobId:job.jobId});cancel.disabled=true;}catch(e){updateStatus(e.message)}};row.append(cancel);}if(['failed','cancelled'].includes(job.state)){const retry=document.createElement('button');retry.className='btn';retry.textContent='重新预览并重试';retry.onclick=()=>{selectedMessages.clear();selectedMessages.add(job.notificationId);$('#downloadMessages').click();};row.append(retry);}}
+window.addEventListener('oss-download-progress',e=>renderDownloadJob(e.detail||{}));
+$('#chooseDownloadDirectory').addEventListener('click',async()=>{try{const result=await localCall('downloads_directory',{});$('#downloadDirectory').textContent=result.directory;downloadPreviewId=null;$('#downloadPreview').hidden=true;}catch(e){updateStatus('选择目录失败：'+e.message);}});
+
+function applySettings(settings={}){const merged={flashOnMessage:true,badgeOnMessage:true,backgroundMotion:true,packagePreference:'ask',...settings};for(const key of ['flashOnMessage','badgeOnMessage','backgroundMotion']){const input=$('#'+key);if(input)input.checked=merged[key]!==false;}$('#packagePreference').value=merged.packagePreference||'ask';$('#settingsBackgroundEnabled').checked=updateLibrary.backgroundEnabled===true;}
+async function patchSetting(input,key,value=input.type==='checkbox'?input.checked:input.value){const previous=input.type==='checkbox'?!value:input.dataset.previous||'ask';input.disabled=true;try{setUpdateLibrary(await localCall('settings_patch',{patch:{[key]:value}}));}catch(e){if(input.type==='checkbox')input.checked=previous;else input.value=previous;toast('设置保存失败：'+e.message,false);}finally{input.disabled=false;}}
+for(const key of ['flashOnMessage','badgeOnMessage','backgroundMotion'])$('#'+key).addEventListener('change',function(){patchSetting(this,key);});
+$('#packagePreference').addEventListener('focus',function(){this.dataset.previous=this.value;});$('#packagePreference').addEventListener('change',function(){patchSetting(this,'packagePreference',this.value);});
+$('#settingsBackgroundEnabled').addEventListener('change',async function(){const enabled=this.checked;this.disabled=true;try{setUpdateLibrary(await localCall('background_set',{enabled}));}catch(e){this.checked=!enabled;toast('后台设置失败：'+e.message,false);}finally{this.disabled=false;}});
+const motionMedia=window.matchMedia?window.matchMedia('(prefers-reduced-motion: reduce)'):{matches:false,addEventListener(){}};
+function syncBackgroundMotion(){document.documentElement.dataset.motion=updateLibrary.settings?.backgroundMotion!==false&&!document.hidden&&!motionMedia.matches&&nativeWindowVisible?'running':'paused';}
+motionMedia.addEventListener?.('change',syncBackgroundMotion);document.addEventListener('visibilitychange',syncBackgroundMotion);window.addEventListener('oss-window-visibility',e=>{nativeWindowVisible=e.detail?.visible!==false;syncBackgroundMotion();});
+
+async function loadUpdateLibrary(){try{setUpdateLibrary(await localCall('library_get'));}catch(e){updateStatus('读取更新中心失败：'+e.message);}}
+{
+ const icons={go:'<circle cx="10" cy="10" r="6"/><path d="m15 15 6 6"/>',nameSearchBtn:'<path d="M4 5h16M4 12h10M4 19h7"/><circle cx="18" cy="17" r="3"/>',helpBtn:'<circle cx="12" cy="12" r="9"/><path d="M9 9a3 3 0 0 1 6 0c0 2-3 2-3 5M12 17v1"/>'};
+ for(const [id,label] of [['go','同搜两边'],['browserBtn','浏览器打开'],['nameSearchBtn','按名称找'],['favoritesBtn','收藏'],['helpBtn','使用帮助']]){
+ const b=$('#'+id);b.setAttribute('aria-label',label);b.title=label;
+ const text=b.querySelector('span:not([id])');if(text){text.className='tooltip';text.textContent=label;}
+ if(!b.querySelector('svg'))b.insertAdjacentHTML('afterbegin','<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" aria-hidden="true">'+icons[id]+'</svg>');
+ }
+ syncFavoriteButtons();
+}
+// 将现有独立功能区安置到页面导航，不改变原存储与确认接口。
+{
+ const host=$('#updatesDesktop'),nav=document.createElement('nav'),main=document.createElement('div');
+ nav.className='workspace-nav';nav.setAttribute('aria-label','应用工作区');main.className='workspace-main';
+ const messages=$('#messagesPage'),notices=$('#updatesNotices').closest('section'),links=$('#linkedApps').closest('section'),association=$('#associationPanel');
+ association.open=true;
+ const settings=document.createElement('section'),heading=document.createElement('h3');heading.textContent='后台与提醒';settings.append(heading);
+ const toolbar=host.querySelector('.updates-toolbar'),hint=toolbar.nextElementSibling;settings.append(toolbar,hint);
+ const status=$('#updatesStatus');
+ const panels=[['消息',messages],['已关联应用',links],['发现与关联',association],['后台设置',settings]];
+ panels.forEach(([label,panel],index)=>{
+  panel.classList.add('workspace-panel');panel.id=panel.id||'workspace-panel-'+index;panel.hidden=index!==0;
+  const button=document.createElement('button');button.type='button';button.textContent=label;button.setAttribute('aria-controls',panel.id);button.setAttribute('aria-current',index===0?'page':'false');
+  button.onclick=()=>{panels.forEach(([,p])=>p.hidden=p!==panel);nav.querySelectorAll('button').forEach(b=>b.setAttribute('aria-current',b===button?'page':'false'));};
+  nav.append(button);main.append(panel);
+ });
+ notices.hidden=true;main.prepend(status,notices);host.replaceChildren(nav,main);
+ $('#updatesTitle').textContent='应用工作区';$('#updatesClose').setAttribute('aria-label','返回项目搜索');
+}
+$('#updatesBtn').addEventListener('click',()=>{$('#updatesWebOnly').hidden=DESKTOP;$('#updatesDesktop').hidden=!DESKTOP;renderUpdates();$('#updatesDialog').showModal();document.body.style.overflow='hidden';if(DESKTOP)loadUpdateLibrary();});
+$('#updatesClose').addEventListener('click',()=>$('#updatesDialog').close());
+$('#updatesDialog').addEventListener('close',()=>{document.body.style.overflow=$('#drawer').classList.contains('on')?'hidden':'';$('#updatesBtn').focus({preventScroll:true});});
+function repositoryFromUrl(value){
+  try{const u=new URL(value.trim());if(u.protocol!=='https:'||u.username||u.password||u.port)return null;const pf=u.hostname==='github.com'?'github':u.hostname==='gitee.com'?'gitee':null;const parts=u.pathname.replace(/\/$/,'').split('/').filter(Boolean);if(!pf||parts.length!==2)return null;const full=parts.join('/').replace(/\.git$/,'');if(!/^[\w.-]+\/[\w.-]+$/.test(full)||full.split('/').some(p=>p==='.'||p==='..'))return null;return {platform:pf,full};}catch(_){return null;}
+}
+const discovery={jobId:null,starting:false,epoch:0,pending:[],rows:new Map(),saved:new Set(),errors:[],saving:false};
+function discoveryReady(row){return !!row.selectedRepo&&!!row.version.trim()&&row.version.trim().length<=100&&!/[\x00-\x1f\x7f]/.test(row.version);}
+function discoveryButtons(){
+  $('#confirmDiscovery').disabled=discovery.saving||![...discovery.rows.values()].some(discoveryReady);
+  $('#scanApps').disabled=discovery.starting||discovery.saving;
+  $('#allowNameSearch').disabled=discovery.starting||discovery.saving;
+  discovery.rows.forEach(row=>{if(row.element){row.element.querySelector('[data-confirm]').disabled=discovery.saving||!discoveryReady(row);row.element.querySelectorAll('input').forEach(i=>i.disabled=discovery.saving);}});
+}
+function discoveryRow(row){
+  const app=row.app,el=document.createElement('article');el.className='discovery-app';el.dataset.discoveryApp=app.id;row.element=el;
+  const title=document.createElement('strong');title.textContent=app.name;el.append(title);
+  const meta=document.createElement('p');meta.className='updates-hint';meta.textContent=[app.publisher,app.architecture,Array.isArray(app.aliases)&&app.aliases.length>1?app.aliases.length+' 项安装登记合并':''].filter(Boolean).join(' · ');el.append(meta);
+  if(row.candidates.length){
+    const picker=document.createElement('div');picker.className='candidate-picker';const list=document.createElement('div');list.className='candidate-list';list.setAttribute('role','listbox');list.setAttribute('aria-label','候选仓库');const detail=document.createElement('div');detail.className='candidate-detail';detail.setAttribute('aria-live','polite');
+    const same=(a,b)=>!!a&&!!b&&a.platform===b.platform&&a.full===b.full;
+    const show=index=>{const c=row.candidates[index];row.selectedCandidate=index;row.selectedRepo=c.repo;list.querySelectorAll('[data-candidate-index]').forEach((b,i)=>b.setAttribute('aria-selected',String(i===index)));detail.replaceChildren();const name=document.createElement('strong');name.textContent=c.repo.platform+' / '+c.repo.full;const reason=document.createElement('small');reason.textContent=(Array.isArray(c.reasons)?c.reasons:[]).join('；')+' · 分值 '+c.score+' · '+(c.verified?'来源已核对（非签名验证）':'需人工核对');const source=document.createElement('small');source.textContent='来源：'+(Array.isArray(c.evidence)?c.evidence.join(', '):c.evidence||'待核对')+(c.checkedAt?' · '+new Date(c.checkedAt*1000).toLocaleString():'')+(c.cached?' · 缓存':'');detail.append(name,reason,source);discoveryButtons();};
+    row.candidates.forEach((c,index)=>{const button=document.createElement('button');button.type='button';button.dataset.candidateIndex=String(index);button.setAttribute('role','option');button.setAttribute('aria-selected',String(same(row.selectedRepo,c.repo)));const radio=document.createElement('input');radio.type='radio';radio.tabIndex=-1;radio.name='discovery-'+app.id;radio.checked=same(row.selectedRepo,c.repo);radio.setAttribute('aria-label','选择 '+c.repo.platform+'/'+c.repo.full);radio.onclick=e=>{e.stopPropagation();show(index);};const label=document.createElement('span');label.textContent=c.repo.full;button.append(radio,label);button.onclick=()=>show(index);list.append(button);});picker.append(list,detail);el.append(picker);
+    const initial=Math.max(0,row.candidates.findIndex(c=>same(row.selectedRepo,c.repo)));const initialCandidate=row.candidates[initial];const wasSelected=!!row.selectedRepo;if(initialCandidate){const name=document.createElement('strong');name.textContent=initialCandidate.repo.platform+' / '+initialCandidate.repo.full;const reason=document.createElement('small');reason.textContent=(initialCandidate.reasons||[]).join('；')+' · 分值 '+initialCandidate.score+' · '+(initialCandidate.verified?'来源已核对（非签名验证）':'需人工核对');const source=document.createElement('small');source.textContent='来源：'+(initialCandidate.evidence||[]).join(', ');detail.append(name,reason,source);list.children[initial]?.setAttribute('aria-selected',String(wasSelected));}
+  } else {
+    const label=document.createElement('label');label.textContent='完整 GitHub / Gitee HTTPS 仓库地址';const input=document.createElement('input');input.type='url';input.dataset.manualRepo='';input.placeholder='https://github.com/owner/repo';input.autocomplete='off';input.oninput=()=>{row.selectedRepo=repositoryFromUrl(input.value);discoveryButtons();};label.append(input);el.append(label);
+  }
+  const versionLabel=document.createElement('label');versionLabel.textContent='确认当前已安装版本';const version=document.createElement('input');version.dataset.version='';version.maxLength=100;version.value=row.version;version.placeholder='例如 1.2.0';version.oninput=()=>{row.version=version.value;discoveryButtons();};versionLabel.append(version);el.append(versionLabel);
+  const confirm=document.createElement('button');confirm.className='btn';confirm.dataset.confirm='';confirm.textContent='确认此项关联';confirm.onclick=()=>confirmDiscovery([app.id]);
+  const status=document.createElement('p');status.dataset.rowStatus='';status.setAttribute('role','status');el.append(confirm,status);return el;
+}
+function receiveDiscovery(v){
+  if(!v||v.jobId!==discovery.jobId)return;
+  for(const incoming of Array.isArray(v.apps)?v.apps:[]){
+    const app=incoming.app;if(!app||typeof app.id!=='string'||!app.id||discovery.saved.has(app.id)||discovery.rows.has(app.id))continue;
+    const candidates=[],seen=new Set();
+    for(const c of Array.isArray(incoming.candidates)?incoming.candidates:[]){const pf=c.repo?.platform,full=c.repo?.full;if(!['github','gitee'].includes(pf)||typeof full!=='string')continue;const repo=repositoryFromUrl('https://'+(pf==='github'?'github.com':'gitee.com')+'/'+full);if(!repo)continue;const key=pf+'/'+full.toLowerCase();if(seen.has(key))continue;seen.add(key);candidates.push({...c,repo,score:Number(c.score)||0});}
+    candidates.sort((a,b)=>b.score-a.score);candidates.splice(3);
+    const selected=candidates[0]?.score>=90&&candidates[0]?.verified===true&&(!candidates[1]||candidates[0].score>candidates[1].score)?candidates[0].repo:null;
+    const row={app,candidates,selectedRepo:selected,version:typeof app.version==='string'?app.version:''};discovery.rows.set(app.id,row);
+    $(candidates.length?'#discoveryCandidates':'#discoveryManual').append(discoveryRow(row));
+  }
+  if(Array.isArray(v.errors))for(const e of v.errors){const text=(e.appId?e.appId+'：':'')+String(e.error||e);if(!discovery.errors.includes(text))discovery.errors.push(text);}
+  $('#discoveryErrors').textContent=discovery.errors.join('\n');
+  $('#discoveryProgress').textContent=(v.done?(v.cancelled?'已取消':'发现完成'):'正在发现')+' · '+(v.completed||0)+' / '+(v.total||0)+(v.done?'。请核对候选与版本后确认。':'');
+  if(v.done)$('#cancelDiscovery').hidden=true;
+  $('#discoveryUnmatchedCount').textContent=String([...discovery.rows.values()].filter(r=>!r.candidates.length).length);discoveryButtons();
+}
+window.addEventListener('oss-discovery-progress',e=>{if(discovery.starting){if(discovery.pending.length<10000)discovery.pending.push(e.detail);return;}receiveDiscovery(e.detail);});
+$('#scanApps').addEventListener('click',async()=>{
+  if(discovery.starting||discovery.saving)return;
+  const epoch=++discovery.epoch;discovery.starting=true;discovery.jobId=null;discovery.pending=[];discovery.rows.clear();discovery.saved.clear();discovery.errors=[];
+  $('#discoveryCandidates').replaceChildren();$('#discoveryManual').replaceChildren();$('#discoveryErrors').textContent='';$('#discoveryUnmatchedCount').textContent='0';$('#discoveryUnmatched').open=false;$('#cancelDiscovery').hidden=false;
+  $('#discoveryProgress').textContent='正在读取本地安装登记…';discoveryButtons();
+  try{const result=await localCall('discovery_start',{allowNameSearch:$('#allowNameSearch').checked});if(typeof result?.jobId!=='string')throw Error('发现任务格式异常');
+    if(epoch!==discovery.epoch){await localCall('discovery_cancel',{jobId:result.jobId});return;}
+    discovery.jobId=result.jobId;discovery.starting=false;const pending=discovery.pending;discovery.pending=[];pending.forEach(receiveDiscovery);
+  }catch(e){if(epoch===discovery.epoch){$('#discoveryProgress').textContent='发现失败：'+e.message;$('#cancelDiscovery').hidden=true;}}
+  finally{if(epoch===discovery.epoch){discovery.starting=false;discoveryButtons();}}
+});
+$('#cancelDiscovery').addEventListener('click',async()=>{
+  const jobId=discovery.jobId;++discovery.epoch;discovery.jobId=null;discovery.starting=false;discovery.pending=[];$('#cancelDiscovery').hidden=true;$('#discoveryProgress').textContent='已取消发现，保留已得候选。正在进行的请求可能需要最多 25 秒结束。';discoveryButtons();
+  if(jobId)try{await localCall('discovery_cancel',{jobId});}catch(e){$('#discoveryErrors').textContent='取消请求失败：'+e.message+'；已忽略该任务的后续结果。';}
+});
+async function confirmDiscovery(ids){
+  if(discovery.saving||discovery.starting)return;
+  const entries=ids.map(id=>discovery.rows.get(id)).filter(row=>row&&discoveryReady(row));if(!entries.length)return;
+  discovery.saving=true;discoveryButtons();let success=0,failed=0;
+  for(const row of entries){
+    try{const lib=await localCall('link_save',{appId:row.app.id,repo:{...row.selectedRepo},installedVersion:row.version.trim()});setUpdateLibrary(lib);success++;discovery.saved.add(row.app.id);discovery.rows.delete(row.app.id);row.element.remove();}
+    catch(e){failed++;row.element.querySelector('[data-row-status]').textContent='关联失败：'+e.message;}
+  }
+  discovery.saving=false;$('#discoveryUnmatchedCount').textContent=String([...discovery.rows.values()].filter(r=>!r.candidates.length).length);discoveryButtons();
+  updateStatus('关联确认：'+success+' 项成功，'+failed+' 项失败。失败项保留，可修正后重试。点击“检查更新”才获取发行版。');
+}
+$('#confirmDiscovery').addEventListener('click',()=>confirmDiscovery([...discovery.rows.keys()]));
+$('#backgroundEnabled').addEventListener('change',async function(){const enabled=this.checked;this.disabled=true;try{setUpdateLibrary(await localCall('background_set',{enabled}));updateStatus(enabled?'后台提醒已开启。关闭窗口后仍在托盘运行；右键托盘可退出。':'后台提醒已关闭；关闭主窗口将退出程序。');}catch(e){this.checked=!enabled;updateStatus('设置失败：'+e.message);}finally{this.disabled=false;}});
+$('#checkUpdates').addEventListener('click',async function(){if(checkingUpdates)return;if(!updateLibrary.links.length){updateStatus('请先关联至少一个应用。');$('#associationPanel').open=true;return;}checkingUpdates=true;this.disabled=true;updateStatus('正在检查已关联仓库的正式发行版…');try{const result=await localCall('updates_check');if(!result?.started){setUpdateLibrary(result);checkingUpdates=false;this.disabled=false;updateStatus('检查完成。');}}catch(e){checkingUpdates=false;this.disabled=false;updateStatus('检查失败：'+e.message);}});
+window.addEventListener('oss-library-updated',e=>{try{setUpdateLibrary(e.detail);checkingUpdates=false;$('#checkUpdates').disabled=false;const failed=updateLibrary.links.filter(l=>l.lastError).length;updateStatus(failed?'检查完成，'+failed+' 个应用检查失败，详见下方。':'检查完成。');}catch(err){updateStatus(err.message);}});
+window.addEventListener('oss-library-error',e=>{checkingUpdates=false;$('#checkUpdates').disabled=false;updateStatus('检查失败：'+String(e.detail));});
+window.addEventListener('oss-update-open',e=>{const r=e.detail;if(!r||!cleanFavorite({platform:r.platform,full:r.full||r.full_name}))return;if($('#updatesDialog').open)$('#updatesDialog').close();if($('#favoritesDialog').open)$('#favoritesDialog').close();openPreview({platform:r.platform,full:r.full||r.full_name});});
+
 /* ================= 启动 ================= */
-renderPresets();
-loadState();
-updateGiteeTip();
-runSearch(false);
+async function initialize(){
+  loadFavorites();
+  if(DESKTOP)loadUpdateLibrary();
+  renderPresets();
+  if(DESKTOP){
+    $('#browserBtn').style.display='inline-flex';
+    $('#browserBtn').addEventListener('click',async function(){
+      this.disabled=true;
+      try{await localCall('open_browser');toast('已打开默认浏览器，令牌仅单向带入本次网页会话');}
+      catch(e){toast('打开浏览器失败：'+e.message,false);}
+      finally{this.disabled=false;}
+    });
+    $('#go').disabled=true;
+    try{
+      const b=await localCall('bootstrap');desktopPrefs=b.prefs||{};state.tokens=b.tokens;
+      setupDesktopTokens();loadState();updateGiteeTip();$('#go').disabled=false;
+      if(b.firstRun && !desktopPrefs.helpSeen)setTimeout(openHelp,700);
+    }catch(e){toast('本地设置读取失败：'+e.message,false);$('#results').textContent='无法读取本地设置。为保护已有数据，未覆盖配置。请检查 data 文件夹的权限和完整性后重新启动。';return;}
+  }else{
+    loadState();
+    if(browserTokens){
+      state.tokens={github:browserTokens.github||'',gitee:browserTokens.gitee||''};
+      $('#tokenGh').value=state.tokens.github;$('#tokenGt').value=state.tokens.gitee;
+      $('#tokenStorageNotice').textContent='已从客户端单向带入令牌，仅在当前页面内存中使用，不回写客户端或保存到浏览器。关闭或刷新后，请从客户端重新打开。';
+      try{history.replaceState(null,'','/browser');}catch(_){}
+    }
+    updateGiteeTip();
+  }
+  runSearch(false);
+}
+function setupDesktopTokens(){
+  $('#tokenStorageNotice').textContent='客户端令牌由 Rust 加密保存在 data/tokens.bin，不写入浏览器存储。请求时仅发送给对应平台用于认证。';
+  ['github','gitee'].forEach(function(pf){
+    const input=$(pf==='github'?'#tokenGh':'#tokenGt');
+    input.autocomplete='off';
+    const refresh=()=>{input.value='';input.placeholder=state.tokens[pf]?'已加密保存；输入新令牌可替换':'尚未配置令牌';};refresh();
+    const save=document.createElement('button');save.className='btn btn-primary';save.textContent='保存';save.type='button';
+    const remove=document.createElement('button');remove.className='btn token-delete';remove.textContent='删除';remove.type='button';
+    async function update(value){const out=$(pf==='github'?'#verifyGh':'#verifyGt');save.disabled=remove.disabled=true;out.textContent='正在保存…';try{state.tokens=await localCall('save_tokens',{[pf]:value});refresh();updateGiteeTip();out.textContent=value?'令牌已加密保存':'令牌已删除';}catch(e){out.textContent='保存失败：'+e.message;}finally{save.disabled=remove.disabled=false;}}
+    save.onclick=()=>{const value=input.value.trim();if(!value){$(pf==='github'?'#verifyGh':'#verifyGt').textContent='留空保留原令牌；删除请使用删除按钮。';return;}update(value);};
+    remove.onclick=()=>{if(confirm('确定删除 '+(pf==='github'?'GitHub':'Gitee')+' 的已保存令牌？'))update('');};
+    $(pf==='github'?'#tokenActionsGh':'#tokenActionsGt').append(save,remove);
+  });
+  $('#tokenStorageNotice').textContent='令牌加密保存在本机。输入后点击保存；留空保留原令牌，删除需确认。';
+}
+initialize();
 </script>
 </body>
 </html>

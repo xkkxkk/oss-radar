@@ -1,4 +1,10 @@
+> 共享网页客户端迁移说明：默认入口已改为 `client/src/desktop.rs`（tao/wry/WebView2），直接编译嵌入 `web/index.html`。`client/src/legacy.rs` 和下文 egui 客户端细节仅为历史参考，不再参与默认构建。安装器仍使用 egui。新验证入口为 `cargo test --manifest-path client/Cargo.toml` 与 `npm --prefix tests ci && npm --prefix tests test`；旧 `--shot` / `--mdtest` 不再可用。`build.ps1` 新增 Node.js 18+ / npm 作为网页测试依赖，仍由 env.ps1 配置 MSVC 与 Rust。WebView2 不随包内置，缺失时链接到 https://go.microsoft.com/fwlink/p/?LinkId=2124703 。
+
 # tools/ — 打包环境
+
+`build.ps1` 在测试阶段结束后默认清理 `tests/node_modules`，包括测试失败时；这只是可重新下载的测试依赖，不是客户端运行文件。需要保留以便调试时传入 `-KeepTestDependencies`。也可运行 `node tools/clean-test-dependencies.cjs` 单独清理。不会删除 tests 源码、package.json、package-lock.json、网页内联脚本、第三方许可证、data、dist 或 Rust target 缓存。
+
+构建只更新 client/target 和 installer/target，不更新 dist。安装或发布前必须再执行 `tools/dist.ps1`，否则 dist 里的旧包仍会安装旧客户端。
 
 这个文件夹是「开源项目雷达」的**构建环境脚本**，目标是让任何一台 Windows 机器（或任何 AI 助手）在新机器上从零到打包，不靠记忆、不靠手敲命令。
 

@@ -1,3 +1,5 @@
+> 共享网页客户端迁移说明：默认入口已改为 `client/src/desktop.rs`（tao/wry/WebView2），直接编译嵌入 `web/index.html`。`client/src/legacy.rs` 和下文 egui 客户端细节仅为历史参考，不再参与默认构建。安装器仍使用 egui。新验证入口为 `cargo test --manifest-path client/Cargo.toml` 与 `npm --prefix tests ci && npm --prefix tests test`；旧 `--shot` / `--mdtest` 不再可用。WebView2 不随包内置，缺失时链接到 https://go.microsoft.com/fwlink/p/?LinkId=2124703 。
+
 # 架构说明
 
 本文档描述桌面客户端（`client/`）的内部结构，以及三个子项目之间的关系。网页版（`web/`）是独立的单文件实现，不依赖客户端代码，但两者**界面必须保持一致**——这是本项目最重要的约束，详见 [AI_GUIDE.md](../AI_GUIDE.md)。

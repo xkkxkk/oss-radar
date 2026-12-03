@@ -1,0 +1,38 @@
+const assert=require('node:assert/strict');
+const fs=require('node:fs');
+const path=require('node:path');
+const {JSDOM,VirtualConsole}=require('jsdom');
+const errors=[];
+const vc=new VirtualConsole();vc.on('jsdomError',e=>errors.push(e));
+const dom=new JSDOM(fs.readFileSync(path.join(__dirname,'../web/index.html'),'utf8'),{url:'https://example.test/',runScripts:'dangerously',pretendToBeVisual:true,virtualConsole:vc,beforeParse(w){
+ w.innerWidth=1440;w.TextDecoder=TextDecoder;w.Response=Response;w.__OSS_DESKTOP__=true;
+ w.ossDesktop={invoke:async(c)=>c==='bootstrap'?{tokens:{},prefs:{helpSeen:true},firstRun:false}:c==='request'?{status:200,headers:{},body:'{"items":[],"total_count":0}'}:null};
+}});
+const w=dom.window,d=w.document;
+const key=(el,k)=>el.dispatchEvent(new w.KeyboardEvent('keydown',{key:k,bubbles:true,cancelable:true}));
+const pointer=(el,type,x,id=1)=>{const e=new w.MouseEvent(type,{clientX:x,button:0,bubbles:true,cancelable:true});Object.defineProperty(e,'pointerId',{value:id});el.dispatchEvent(e);};
+(async()=>{try{
+ await new Promise(r=>setTimeout(r,80));
+ const drawer=d.querySelector('#drawer'),handle=d.querySelector('#drawerResize'),toggle=d.querySelector('#drawerWidthToggle');
+ assert(handle,'drawer has a resize handle');assert.equal(toggle,null,'expand button removed as requested');
+ drawer.classList.add('on');
+ const width=()=>parseFloat(drawer.style.getPropertyValue('--drawer-width'));
+ assert.equal(width(),760);assert.equal(handle.getAttribute('role'),'separator');
+ key(handle,'ArrowLeft');assert.equal(width(),792);key(handle,'Home');assert.equal(width(),760);
+ key(handle,'End');assert.equal(width(),1224);key(handle,'ArrowLeft');assert.equal(width(),1224);
+ handle.dispatchEvent(new w.MouseEvent('dblclick',{bubbles:true}));assert.equal(width(),760);
+ console.log('PASS limits, keyboard and double-click reset');
+ const frame=d.createElement('iframe');d.querySelector('#dhBody').append(frame);
+ pointer(handle,'pointerdown',680);pointer(handle,'pointermove',480);assert.equal(width(),960);assert(d.body.classList.contains('drawer-resizing'));
+ pointer(handle,'pointermove',1400,2);assert.equal(width(),960,'other pointer ignored');
+ pointer(handle,'pointermove',-400);assert.equal(width(),1224);
+ pointer(handle,'pointercancel',-400);assert.equal(width(),760);assert(!d.body.classList.contains('drawer-resizing'));
+ pointer(handle,'pointerdown',680);pointer(handle,'pointermove',480);pointer(handle,'pointerup',480);assert.equal(width(),960);
+ assert.equal(d.querySelector('#dhBody iframe'),frame,'README iframe retained');
+ w.closeDrawer();assert(!d.body.classList.contains('drawer-resizing'));drawer.classList.add('on');assert.equal(width(),960);
+ console.log('PASS pointer clamp, cancellation, retained content and session width');
+ w.innerWidth=600;w.dispatchEvent(new w.Event('resize'));assert.equal(width(),600);assert.equal(handle.tabIndex,-1);
+ w.innerWidth=1440;w.dispatchEvent(new w.Event('resize'));assert.equal(width(),960);
+ w.innerWidth=800;w.dispatchEvent(new w.Event('resize'));assert.equal(width(),752);assert.equal(handle.getAttribute('aria-valuemax'),'752');
+ assert.deepEqual(errors,[]);console.log('PASS responsive limits and no script errors');
+ }finally{w.close();}})().catch(e=>{console.error(e);process.exitCode=1;});
